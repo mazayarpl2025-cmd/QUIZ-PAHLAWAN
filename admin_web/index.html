@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Admin Login — Pahlawan Malang</title>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; background: #f8f9fa; overflow: hidden; }
+    #particle-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+    @keyframes float { 0% { transform: translateY(0px) rotate(0deg); } 50% { transform: translateY(-10px) rotate(1deg); } 100% { transform: translateY(0px) rotate(0deg); } }
+    .animate-float { animation: float 6s ease-in-out infinite; }
+    .btn-login { background: #570013; transition: all 0.2s ease; }
+    .btn-login:hover:not(:disabled) { background: #800020; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(87,0,19,0.3); }
+    .btn-login:disabled { opacity: 0.65; cursor: not-allowed; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.6s linear infinite; margin-right: 8px; }
+  </style>
+</head>
+<body class="bg-background font-inter text-on-surface h-screen overflow-hidden">
+  <div class="flex flex-col lg:flex-row h-full">
+    
+    <section class="relative flex-1 bg-[#800020] overflow-hidden hidden lg:flex items-center justify-center">
+      <canvas id="particle-canvas"></canvas>
+      <div class="relative z-10 text-center px-10">
+        <div class="mb-6 flex justify-center">
+          <!-- Logo lebih besar: h-32 (128px) -->
+          <img src="assets/logo.darkmode.png" alt="Pahlawan Malang Logo" class="h-32 w-auto object-contain drop-shadow-md" onerror="this.src='https://placehold.co/400x200?text=Logo'">
+        </div>
+        <h2 class="text-4xl lg:text-5xl text-white font-bold mb-4">Pahlawan Malang</h2>
+        <p class="text-white/85 max-w-md mx-auto text-base">Menjaga warisan kepahlawanan Malang untuk generasi mendatang.</p>
+        <div class="mt-12 animate-float">
+          <span class="material-symbols-outlined text-white text-7xl opacity-30">account_balance</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="flex-1 bg-white overflow-y-auto flex flex-col justify-between px-6 py-8 lg:px-16 lg:py-12">
+      <div class="lg:hidden flex flex-col items-center justify-center gap-3 mb-8">
+        <!-- LOGO mobile - FIXED PATH (was: asset/ → assets/) -->
+        <img src="assets/logo.darkmode.png" alt="Logo" class="h-20 w-auto object-contain" onerror="this.src='https://placehold.co/200x200?text=Logo'">
+        <h1 class="text-2xl font-bold text-[#800020] tracking-tight">Pahlawan Malang</h1>
+      </div>
+
+      <div class="max-w-md mx-auto w-full flex-grow flex flex-col justify-center">
+        <div class="mb-8 text-center lg:text-left">
+          <h1 class="hidden lg:block text-4xl font-bold text-[#800020] mb-8 tracking-tight">Pahlawan Malang</h1>
+          <h2 class="text-2xl font-semibold text-gray-800 mb-2">Akses Admin</h2>
+          <p class="text-sm text-gray-500">Masukkan kredensial untuk mengelola konten sejarah.</p>
+        </div>
+
+        <form id="login-form" class="space-y-6">
+          <div class="space-y-2">
+            <label class="text-xs font-bold uppercase tracking-wide text-gray-500 block" for="email">Alamat Email</label>
+            <input class="w-full px-4 py-3 bg-white border border-gray-200 focus:border-[#570013] focus:ring-1 focus:ring-[#570013] transition-all outline-none rounded-xl text-sm" id="email" name="email" placeholder="mazayarpl2025@gmail.com" type="email" required autocomplete="email">
+          </div>
+          
+          <div class="space-y-2">
+            <div class="flex justify-between items-end">
+              <label class="text-xs font-bold uppercase tracking-wide text-gray-500 block" for="password">Kata Sandi</label>
+              <a class="text-xs text-[#570013] hover:underline transition-all" href="#">Lupa?</a>
+            </div>
+            <div class="relative">
+              <input class="w-full px-4 py-3 bg-white border border-gray-200 focus:border-[#570013] focus:ring-1 focus:ring-[#570013] transition-all outline-none rounded-xl text-sm pr-12" id="password" name="password" placeholder="••••••••" type="password" required autocomplete="current-password">
+              <button type="button" class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#570013] transition-colors" id="toggle-password-btn">
+                <span class="material-symbols-outlined text-base" id="password-toggle-icon">visibility</span>
+              </button>
+            </div>
+          </div>
+          
+          <div class="flex items-center">
+            <input class="w-4 h-4 text-[#570013] border-gray-300 rounded focus:ring-[#570013]" id="remember" name="remember" type="checkbox">
+            <label class="ml-2 text-sm text-gray-600" for="remember">Ingat saya</label>
+          </div>
+          
+          <div id="login-error" class="hidden bg-red-50 text-red-600 text-sm p-3 rounded-xl border-l-4 border-red-500" role="alert"></div>
+          
+          <button id="login-submit-btn" type="submit" class="btn-login w-full text-white font-semibold text-base py-3 rounded-xl shadow-sm flex justify-center items-center gap-2">
+            <span id="btn-text">MASUK</span>
+            <span class="material-symbols-outlined text-base">arrow_forward</span>
+            <span id="btn-spinner" class="hidden spinner"></span>
+          </button>
+        </form>
+        
+        <!-- Info khusus untuk admin yang diizinkan -->
+        <div class="mt-6 text-center text-xs text-gray-400 border-t pt-5">
+          <span class="material-symbols-outlined text-sm align-middle">lock</span> Akses terbatas hanya untuk admin tertentu
+        </div>
+      </div>
+
+      <footer class="mt-10 border-t border-gray-200 pt-6">
+        <div class="flex flex-col md:flex-row justify-between items-center gap-4 text-center md:text-left">
+          <div class="text-xs text-gray-400">© 2025 Pahlawan Malang · Platform Edukasi Sejarah</div>
+          <div class="flex gap-4">
+            <a class="text-xs text-gray-400 hover:text-[#570013] transition" href="#">Kebijakan Privasi</a>
+            <a class="text-xs text-gray-400 hover:text-[#570013] transition" href="#">Ketentuan</a>
+            <a class="text-xs text-gray-400 hover:text-[#570013] transition" href="#">Dukungan</a>
+          </div>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+<script type="module">
+
+  // Flutter channel buffer configuration
+  window.addEventListener('load', function() {
+    if (window._flutter && window._flutter.loader) {
+      window._flutter.loader.driverService?.invoke('setChannelBuffers', {
+        'flutter/libefcycle': { 
+          'default': { 
+            'capacity': 100,
+            'expiration': 10000
+          }
+        }
+      });
+    }
+  });
+
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+  const SUPABASE_URL     = 'https://mttyclfloccfcesxtzxt.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10dHljbGZsb2NjZmNlc3h0enh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODIwMjksImV4cCI6MjA5NTQ1ODAyOX0.chRKDBH6zhMSQJoS_6t944mXP8GPv7v0NPPXBm_6XQE';
+  const ADMIN_EMAILS     = ['mazayaannabidah@gmail.com', 'mazayarpl2025@gmail.com'];
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // ── DOM refs ──────────────────────────────────────────────────
+  const emailInput      = document.getElementById('email');
+  const passwordInput   = document.getElementById('password');
+  const submitBtn       = document.getElementById('login-submit-btn');
+  const btnTextSpan     = document.getElementById('btn-text');
+  const btnSpinner      = document.getElementById('btn-spinner');
+  const errorContainer  = document.getElementById('login-error');
+  const rememberCheck   = document.getElementById('remember');
+  const togglePassBtn   = document.getElementById('toggle-password-btn');
+  const toggleIcon      = document.getElementById('password-toggle-icon');
+
+  // ── Helpers ───────────────────────────────────────────────────
+  function isAdminEmail(email) {
+    return ADMIN_EMAILS.includes((email ?? '').toLowerCase().trim());
+  }
+
+  function showError(msg) {
+    errorContainer.textContent = msg;
+    errorContainer.classList.remove('hidden');
+    errorContainer.style.color = '';
+  }
+
+  function clearError() {
+    errorContainer.classList.add('hidden');
+    errorContainer.textContent = '';
+  }
+
+  function setLoading(on) {
+    submitBtn.disabled = on;
+    btnTextSpan.classList.toggle('hidden', on);
+    btnSpinner.classList.toggle('hidden', !on);
+  }
+
+  // ── Step 1: if already logged in as admin → go straight to dashboard ──
+  // Use replace() so the back-button can't loop back here.
+  let redirecting = false;
+  (async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user && isAdminEmail(session.user.email)) {
+        redirecting = true;
+        window.location.replace('dashboard.html');
+      }
+    } catch (_) { /* network error – just show the login form */ }
+  })();
+
+  // ── Step 2: handle login form submission ──────────────────────
+  async function handleLogin(e) {
+    e.preventDefault();
+    if (redirecting) return; // already on the way to dashboard
+
+    clearError();
+
+    const email    = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || !password) {
+      showError('Email dan kata sandi wajib diisi.');
+      return;
+    }
+
+    if (!isAdminEmail(email)) {
+      showError('❌ Akses ditolak. Hanya administrator yang diizinkan.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        throw new Error(
+          error.message.includes('Invalid login credentials')
+            ? 'Email atau kata sandi salah.'
+            : error.message
+        );
+      }
+
+      if (!isAdminEmail(data.user?.email)) {
+        await supabase.auth.signOut();
+        throw new Error('Akun ini tidak memiliki izin admin.');
+      }
+
+      if (rememberCheck?.checked) {
+        localStorage.setItem('admin_remember', 'true');
+      } else {
+        localStorage.removeItem('admin_remember');
+      }
+
+      redirecting = true;
+      window.location.replace('dashboard.html');
+
+    } catch (err) {
+      showError(err.message);
+      setLoading(false);
+    }
+  }
+
+  // ── Event listeners ───────────────────────────────────────────
+  document.getElementById('login-form')?.addEventListener('submit', handleLogin);
+
+  togglePassBtn?.addEventListener('click', () => {
+    const next = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+    passwordInput.setAttribute('type', next);
+    toggleIcon.textContent = next === 'password' ? 'visibility' : 'visibility_off';
+  });
+
+  emailInput?.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); passwordInput?.focus(); }
+  });
+
+  passwordInput?.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); handleLogin(e); }
+  });
+
+  // ── Particle background ───────────────────────────────────────
+  const canvas = document.getElementById('particle-canvas');
+  if (canvas) {
+    const ctx = canvas.getContext('2d');
+    let particles = [], animId = null;
+
+    function resize() {
+      const p = canvas.parentElement;
+      if (p) { canvas.width = p.offsetWidth; canvas.height = p.offsetHeight; }
+    }
+
+    class Particle {
+      constructor() { this.reset(); }
+      reset() {
+        this.x       = Math.random() * canvas.width;
+        this.y       = Math.random() * canvas.height;
+        this.size    = Math.random() * 2.2 + 0.6;
+        this.speedX  = (Math.random() - 0.5) * 0.4;
+        this.speedY  = (Math.random() - 0.5) * 0.4;
+        this.opacity = Math.random() * 0.45 + 0.1;
+        this.color   = Math.random() > 0.6 ? '#ffffff' : '#ffe0e0';
+      }
+      update() {
+        this.x += this.speedX; this.y += this.speedY;
+        if (this.x < 0 || this.x > canvas.width || this.y < 0 || this.y > canvas.height) this.reset();
+      }
+      draw() {
+        ctx.globalAlpha = this.opacity;
+        ctx.fillStyle   = this.color;
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function init() {
+      particles = [];
+      const n = Math.min(90, Math.floor((canvas.width * canvas.height) / 8000) || 70);
+      for (let i = 0; i < n; i++) particles.push(new Particle());
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => { p.update(); p.draw(); });
+      animId = requestAnimationFrame(animate);
+    }
+
+    function setup() { resize(); init(); if (animId) cancelAnimationFrame(animId); animate(); }
+
+    window.addEventListener('resize', () => { resize(); init(); });
+    new ResizeObserver(() => { resize(); init(); }).observe(canvas.parentElement);
+    setup();
+  }
+</script>
+</body>
+</html>

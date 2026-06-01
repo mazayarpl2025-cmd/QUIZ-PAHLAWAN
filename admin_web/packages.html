@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelola Paket - Pahlawan Malang Admin</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+        rel="stylesheet">
+    <style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f8f9fa;
+        }
+
+        .sidebar-gradient {
+            background: linear-gradient(180deg, #192740 0%, #0f1b2d 100%);
+        }
+
+        .nav-item {
+            transition: all .18s;
+        }
+
+        .nav-item.active {
+            background: rgba(87, 0, 19, 0.35);
+            color: white;
+            border-left: 3px solid #ffb3b5;
+        }
+
+        .package-card {
+            transition: all 0.2s;
+        }
+
+        .package-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(87, 0, 19, 0.12);
+        }
+
+        .toast-el {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            background: #192740;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 99px;
+            display: none;
+            align-items: center;
+            gap: 8px;
+            animation: slideUp .3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(60px);
+                opacity: 0
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1
+            }
+        }
+
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 24px;
+            padding: 24px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .field-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #584141;
+            margin-bottom: 4px;
+            display: block;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+        }
+
+        .field-input {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid #e0bfbf;
+            border-radius: 12px;
+            outline: none;
+            font-size: 13px;
+        }
+
+        .field-input:focus {
+            border-color: #570013;
+            box-shadow: 0 0 0 2px rgba(87, 0, 19, 0.08);
+        }
+
+        .drop-area {
+            border: 2px dashed #e0bfbf;
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #f8f9fa;
+        }
+
+        .drop-area:hover {
+            border-color: #570013;
+            background: #fff7f7;
+        }
+
+        .drop-area.drag-over {
+            border-color: #570013;
+            background: #fff7f7;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+            border: 2px solid #e0bfbf;
+            border-top-color: #570013;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="toast-el" id="toast">
+        <span class="material-symbols-outlined text-base">check_circle</span>
+        <span id="toast-message">Berhasil</span>
+    </div>
+
+    <!-- Modal Tambah/Edit Package -->
+    <div id="package-modal" class="modal">
+        <div class="modal-content">
+            <h3 id="modal-title" class="text-lg font-bold text-[#570013] mb-4">Tambah Paket Baru</h3>
+            <input type="hidden" id="package-id">
+
+            <div class="mb-4">
+                <label class="field-label">Nama Paket <span style="color:#dc2626;">*</span></label>
+                <input id="package-title" class="field-input" type="text" placeholder="Contoh: Quiz Pahlawan Malang">
+            </div>
+
+            <div class="mb-4">
+                <label class="field-label">Kategori</label>
+                <select id="package-category" class="field-input">
+                    <option value="pahlawan">📜 Pahlawan</option>
+                    <option value="monumen">🏛️ Monumen</option>
+                    <option value="museum">🏺 Museum</option>
+                    <option value="makam">⚰️ Makam</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="field-label">Deskripsi</label>
+                <textarea id="package-description" class="field-input" rows="3"
+                    placeholder="Deskripsi paket..."></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="field-label">Gambar Paket</label>
+                <div id="drop-area" class="drop-area" onclick="document.getElementById('image-input').click()">
+                    <span class="material-symbols-outlined" style="font-size: 40px; color: #94a3b8;">cloud_upload</span>
+                    <p style="color: #584141; margin-top: 8px; font-size: 13px;"><strong>Drag & drop</strong> atau <span
+                            style="color:#570013;">klik untuk pilih</span></p>
+                    <p style="color: #94a3b8; font-size: 11px; margin-top: 4px;">Support: PNG, JPG, JPEG, WEBP (Max 5MB)
+                    </p>
+                    <input type="file" id="image-input" accept="image/*" style="display: none;"
+                        onchange="handleImageSelect(event)">
+                </div>
+                <div id="image-preview" style="margin-top: 12px; display: none;">
+                    <div
+                        style="display: flex; align-items: center; gap: 12px; padding: 10px; background: #f3f4f5; border-radius: 12px;">
+                        <img id="preview-img" style="width: 48px; height: 48px; object-fit: cover; border-radius: 8px;">
+                        <div style="flex:1;">
+                            <p id="preview-name" style="font-size: 12px; font-weight: 500; color: #570013;"></p>
+                        </div>
+                        <button type="button" onclick="clearImage()"
+                            style="background:none; border:none; cursor:pointer; color:#ba1a1a;">
+                            <span class="material-symbols-outlined text-base">delete</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="upload-progress" style="display: none; margin-top: 12px;">
+                    <div style="height: 4px; background: #e0bfbf; border-radius: 4px; overflow: hidden;">
+                        <div id="progress-bar"
+                            style="width: 0%; height: 100%; background: #570013; transition: width 0.3s;"></div>
+                    </div>
+                    <p id="progress-text" style="font-size: 10px; color: #584141; margin-top: 4px;">Mengupload...</p>
+                </div>
+                <input type="hidden" id="package-image-url">
+                <input type="hidden" id="package-image-asset">
+            </div>
+
+            <div class="flex gap-3 justify-end mt-6">
+                <button onclick="closePackageModal()"
+                    class="px-5 py-2 border border-gray-300 rounded-full text-sm font-semibold hover:bg-gray-50 transition">Batal</button>
+                <button onclick="savePackage()"
+                    class="px-5 py-2 bg-[#570013] text-white rounded-full text-sm font-semibold hover:bg-[#800020] transition shadow-md">Simpan
+                    Paket</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <aside class="w-[260px] h-full fixed left-0 top-0 sidebar-gradient flex flex-col z-50 shadow-xl">
+        <div class="px-5 py-6 border-b border-white/10">
+            <div class="flex justify-center mb-2">
+                <img src="assets/logo.darkmode.png" alt="Logo" class="h-16 w-auto object-contain"
+                    onerror="this.style.display='none'">
+            </div>
+            <div class="text-[10px] font-bold tracking-widest text-white/40 uppercase mb-1 text-center">Admin Panel
+            </div>
+            <h1 class="text-xl font-bold text-white text-center">Pahlawan Malang</h1>
+            <p class="text-xs text-white/40 mt-1.5 text-center" id="admin-email">Memuat...</p>
+        </div>
+        <nav class="flex-1 px-3 py-4">
+            <div class="text-[10px] font-bold text-white/30 uppercase px-3 py-2">Menu Utama</div>
+            <a href="dashboard.html"
+                class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm">
+                <span class="material-symbols-outlined text-xl">quiz</span><span>Kelola Quiz</span>
+            </a>
+            <a href="packages.html"
+                class="nav-item active flex items-center gap-3 px-3 py-2.5 rounded-xl text-white text-sm">
+                <span class="material-symbols-outlined text-xl">inventory_2</span><span>Kelola Paket</span>
+            </a>
+            <a href="analytics.html"
+                class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm">
+                <span class="material-symbols-outlined text-xl">analytics</span><span>Analytics</span>
+            </a>
+            <a href="#"
+                class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm"
+                data-page="students">
+                <span class="material-symbols-outlined text-xl">group</span><span>Kelola User</span>
+            </a>
+        </nav>
+        <div class="p-4 border-t border-white/15">
+            <button id="logout-btn"
+                class="flex items-center gap-3 w-full px-3 py-2.5 text-white/50 hover:bg-red-900/30 rounded-xl text-sm">
+                <span class="material-symbols-outlined text-xl">logout</span><span>Keluar</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="ml-[260px] min-h-screen">
+        <header
+            class="fixed top-0 right-0 left-[260px] h-16 bg-white/90 backdrop-blur-sm border-b border-gray-200 flex justify-between items-center px-8 z-40">
+            <h2 class="text-sm font-bold text-[#570013]">Kelola Paket Quiz</h2>
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-[#570013] to-[#800020] flex items-center justify-center text-white text-sm font-bold shadow-md"
+                id="admin-avatar">A</div>
+        </header>
+
+        <main class="pt-24 pb-12 px-8 max-w-[1400px] mx-auto">
+            <div class="mb-7 flex justify-between items-center flex-wrap gap-4">
+                <div>
+                    <h3 class="text-2xl font-bold text-[#570013]">Daftar Paket Quiz</h3>
+                    <p class="text-sm text-gray-500 mt-1">Kelompokkan quiz ke dalam paket (Pahlawan, Monumen, dll)</p>
+                </div>
+                <button onclick="openPackageModal()"
+                    class="bg-[#570013] text-white px-5 py-2.5 rounded-full text-sm font-semibold shadow-md flex items-center gap-2 hover:bg-[#800020] transition-all">
+                    <span class="material-symbols-outlined text-base">add</span> Tambah Paket
+                </button>
+            </div>
+
+            <div id="packages-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div class="col-span-full text-center py-16 text-gray-400">
+                    <div class="loading inline-block mb-3"></div>
+                    <p>Memuat paket...</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+        // ============ SUPABASE CONFIG ============
+        const SUPABASE_URL = 'https://mttyclfloccfcesxtzxt.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10dHljbGZsb2NjZmNlc3h0enh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODIwMjksImV4cCI6MjA5NTQ1ODAyOX0.chRKDBH6zhMSQJoS_6t944mXP8GPv7v0NPPXBm_6XQE';
+        const ADMIN_EMAILS = ['mazayaannabidah@gmail.com', 'mazayarpl2025@gmail.com'];
+
+        const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        window.supabase = supabase;
+
+        // ============ GLOBAL VARIABLES ============
+        let currentEditingPackage = null;
+        let uploadedImageUrl = '';
+        let uploadedImageAsset = '';
+        let packages_count = 0;
+
+        // ============ HELPER FUNCTIONS ============
+        function escapeHtml(t) {
+            if (!t) return '';
+            const d = document.createElement('div');
+            d.textContent = t;
+            return d.innerHTML;
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.style.background = isError ? '#ba1a1a' : '#192740';
+            toast.style.display = 'flex';
+            setTimeout(() => toast.style.display = 'none', 3000);
+        }
+
+        // ============ IMAGE UPLOAD FUNCTIONS ============
+        const dropArea = document.getElementById('drop-area');
+        if (dropArea) {
+            dropArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropArea.classList.add('drag-over');
+            });
+            dropArea.addEventListener('dragleave', () => dropArea.classList.remove('drag-over'));
+            dropArea.addEventListener('drop', async (e) => {
+                e.preventDefault();
+                dropArea.classList.remove('drag-over');
+                const file = e.dataTransfer.files[0];
+                if (file && file.type.startsWith('image/')) await uploadImage(file);
+                else showToast('File harus gambar', true);
+            });
+        }
+
+        async function handleImageSelect(event) {
+            const file = event.target.files[0];
+            if (file) await uploadImage(file);
+        }
+
+        async function uploadImage(file) {
+            if (file.size > 5 * 1024 * 1024) {
+                showToast('Maksimal ukuran 5MB', true);
+                return;
+            }
+
+            // Show progress
+            const progressDiv = document.getElementById('upload-progress');
+            const progressBar = document.getElementById('progress-bar');
+            const progressText = document.getElementById('progress-text');
+            progressDiv.style.display = 'block';
+            progressBar.style.width = '0%';
+            progressText.textContent = 'Mengupload 0%...';
+
+            const fileName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
+            const filePath = `package_images/${fileName}`;
+
+            try {
+                // Upload ke bucket quiz-images (sudah ada)
+                const { data, error } = await supabase.storage
+                    .from('quiz-images')
+                    .upload(filePath, file, {
+                        cacheControl: '3600',
+                        upsert: true
+                    });
+
+                if (error) throw error;
+
+                progressBar.style.width = '50%';
+                progressText.textContent = 'Memproses 50%...';
+
+                // Dapatkan public URL
+                const { data: urlData } = supabase.storage
+                    .from('quiz-images')
+                    .getPublicUrl(filePath);
+
+                uploadedImageUrl = urlData.publicUrl;
+                uploadedImageAsset = filePath;
+
+                progressBar.style.width = '100%';
+                progressText.textContent = 'Selesai!';
+
+                // Tampilkan preview
+                const preview = document.getElementById('image-preview');
+                document.getElementById('preview-img').src = uploadedImageUrl;
+                document.getElementById('preview-name').textContent = file.name;
+                preview.style.display = 'block';
+
+                document.getElementById('package-image-url').value = uploadedImageUrl;
+                document.getElementById('package-image-asset').value = uploadedImageAsset;
+
+                setTimeout(() => {
+                    progressDiv.style.display = 'none';
+                }, 1000);
+
+                showToast('Gambar berhasil diupload!');
+            } catch (e) {
+                progressDiv.style.display = 'none';
+                showToast('Gagal upload: ' + e.message, true);
+            }
+        }
+
+        function clearImage() {
+            uploadedImageUrl = '';
+            uploadedImageAsset = '';
+            document.getElementById('package-image-url').value = '';
+            document.getElementById('package-image-asset').value = '';
+            document.getElementById('image-preview').style.display = 'none';
+            document.getElementById('image-input').value = '';
+            document.getElementById('upload-progress').style.display = 'none';
+        }
+
+        // ============ PACKAGE MODAL FUNCTIONS ============
+        function openPackageModal(pkg = null) {
+            currentEditingPackage = pkg;
+            document.getElementById('modal-title').textContent = pkg ? 'Edit Paket' : 'Tambah Paket Baru';
+            document.getElementById('package-id').value = pkg?.id || '';
+            document.getElementById('package-title').value = pkg?.title || '';
+            document.getElementById('package-category').value = pkg?.category || 'pahlawan';
+            document.getElementById('package-description').value = pkg?.description || '';
+
+            // Reset image state
+            clearImage();
+
+            if (pkg?.image_url) {
+                // Restore existing image
+                uploadedImageUrl = pkg.image_url;
+                uploadedImageAsset = pkg.image_asset || '';
+                // Show preview
+                const previewEl = document.getElementById('image-preview');
+                const previewImgEl = document.getElementById('preview-img');
+                const previewNameEl = document.getElementById('preview-name');
+                previewImgEl.src = uploadedImageUrl;
+                previewImgEl.onerror = () => { previewImgEl.src = 'https://placehold.co/48x48/570013/white?text=IMG'; };
+                previewNameEl.textContent = 'Gambar tersimpan ✓';
+                previewEl.style.display = 'block';
+                document.getElementById('package-image-url').value = uploadedImageUrl;
+                document.getElementById('package-image-asset').value = uploadedImageAsset;
+                // Show drop area smaller with "Ganti gambar" hint
+                const dropEl = document.getElementById('drop-area');
+                if (dropEl) dropEl.querySelector('p').textContent = 'Klik untuk ganti gambar';
+            }
+
+            document.getElementById('package-modal').classList.add('active');
+        }
+
+        function closePackageModal() {
+            document.getElementById('package-modal').classList.remove('active');
+            currentEditingPackage = null;
+            clearImage();
+        }
+
+        // ============ PACKAGE CRUD ============
+        async function savePackage() {
+            const id = document.getElementById('package-id').value;
+            const title = document.getElementById('package-title').value.trim();
+            const category = document.getElementById('package-category').value;
+            const description = document.getElementById('package-description').value.trim();
+
+            if (!title) {
+                showToast('Nama paket wajib diisi', true);
+                return;
+            }
+
+            const now = new Date().toISOString();
+            const packageData = {
+                title,
+                category,
+                description,
+                image_url: uploadedImageUrl || null,
+                image_asset: uploadedImageAsset || null,
+                is_active: true,
+                updated_at: now
+            };
+
+            try {
+                if (id) {
+                    // Update existing package
+                    const { error } = await supabase
+                        .from('packages')
+                        .update(packageData)
+                        .eq('id', id);
+                    if (error) throw error;
+                    showToast('Paket berhasil diperbarui');
+                } else {
+                    // Create new package
+                    packageData.created_at = now;
+                    packageData.sort_order = packages_count || 0;
+                    const { data: inserted, error } = await supabase
+                        .from('packages')
+                        .insert(packageData)
+                        .select()
+                        .single();
+                    if (error) throw error;
+                    showToast('Paket berhasil ditambahkan');
+                }
+                closePackageModal();
+                await loadPackages();
+            } catch (e) {
+                console.error('savePackage error:', e);
+                showToast('Gagal menyimpan: ' + (e.message || JSON.stringify(e)), true);
+            }
+        }
+
+        async function deletePackage(id, title) {
+            if (!confirm(`Hapus paket "${title}"?\n\nSemua quiz di dalam paket ini juga akan terhapus!`)) return;
+
+            try {
+                // Hapus semua quiz dalam package terlebih dahulu
+                const { error: quizError } = await supabase
+                    .from('quizzes')
+                    .delete()
+                    .eq('package_id', id);
+
+                if (quizError) throw quizError;
+
+                // Hapus package
+                const { error: pkgError } = await supabase
+                    .from('packages')
+                    .delete()
+                    .eq('id', id);
+
+                if (pkgError) throw pkgError;
+
+                showToast('Paket dan semua quiz di dalamnya berhasil dihapus');
+                await loadPackages();
+            } catch (e) {
+                showToast('Gagal: ' + e.message, true);
+            }
+        }
+
+        // Di packages.html, tambahkan kode ini
+        // Saat klik "Kelola Quiz", bawa parameter package jika ada
+
+        document.getElementById('back-to-dashboard-link')?.addEventListener('click', (e) => {
+            e.preventDefault();
+            const urlParams = new URLSearchParams(window.location.search);
+            const packageId = urlParams.get('package');
+
+            if (packageId) {
+                window.location.href = `dashboard.html?package=${packageId}`;
+            } else {
+                window.location.href = 'dashboard.html';
+            }
+        });
+
+        async function loadPackages() {
+            const grid = document.getElementById('packages-grid');
+            grid.innerHTML = '<div class="col-span-full text-center py-16"><div class="loading inline-block mb-3"></div><p>Memuat paket...</p></div>';
+
+            try {
+                // quizzes.js or packages.html
+                const { data, error } = await supabase
+                    .from('packages')
+                    .select('*')
+                    .order('sort_order', { ascending: true })
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+
+                packages_count = data?.length || 0;
+                if (!data || data.length === 0) {
+                    grid.innerHTML = `
+                <div class="col-span-full text-center py-16 text-gray-400">
+                    <span class="material-symbols-outlined text-5xl mb-3 block opacity-30">inventory_2</span>
+                    <p class="font-medium">Belum ada paket</p>
+                    <p class="text-sm mt-1">Klik "Tambah Paket" untuk memulai!</p>
+                </div>`;
+                    return;
+                }
+
+                grid.innerHTML = data.map(pkg => {
+                    const catIcon = {
+                        pahlawan: '📜',
+                        monumen: '🏛️',
+                        museum: '🏺',
+                        makam: '⚰️'
+                    }[pkg.category] || '📦';
+
+                    return `
+                <div class="package-card bg-white border border-gray-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-all">
+                    <div class="flex gap-4">
+                        <div class="w-20 h-20 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
+                            <img src="${pkg.image_url || 'assets/default_package.png'}" 
+                                 class="w-full h-full object-cover" 
+                                 onerror="this.src='https://placehold.co/400x300/570013/white?text=Package'">
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#570013]/10 text-[#570013]">
+                                        ${catIcon} ${pkg.category}
+                                    </span>
+                                    <h4 class="text-base font-bold text-[#570013] mt-1">${escapeHtml(pkg.title)}</h4>
+                                </div>
+                                <div class="flex gap-1">
+                                    <button onclick='openPackageModal(${JSON.stringify(pkg)})' 
+                                            class="p-1.5 rounded-full text-[#570013] hover:bg-[#570013]/10 transition">
+                                        <span class="material-symbols-outlined text-base">edit</span>
+                                    </button>
+                                    <button onclick="deletePackage('${pkg.id}','${escapeHtml(pkg.title)}')" 
+                                            class="p-1.5 rounded-full text-red-400 hover:bg-red-50 transition">
+                                        <span class="material-symbols-outlined text-base">delete</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1 line-clamp-2">${escapeHtml(pkg.description || 'Tidak ada deskripsi')}</p>
+                            <a href="dashboard.html?package=${pkg.id}" 
+                               class="inline-flex items-center gap-1 mt-2 text-xs text-[#570013] hover:underline font-medium">
+                                Kelola Quiz <span class="material-symbols-outlined text-xs">chevron_right</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            `;
+                }).join('');
+            } catch (e) {
+                grid.innerHTML = `<div class="col-span-full text-center py-16 text-red-400">❌ Gagal memuat paket: ${e.message}</div>`;
+            }
+        }
+
+        // ============ AUTH GUARD ============
+        (async () => {
+            try {
+                const { data: { session } } = await supabase.auth.getSession();
+                const user = session?.user ?? null;
+
+                if (!user || !ADMIN_EMAILS.includes(user.email?.toLowerCase())) {
+                    await supabase.auth.signOut();
+                    window.location.replace('index.html');
+                    return;
+                }
+
+                document.getElementById('admin-email').textContent = user.email;
+                document.getElementById('admin-avatar').textContent = (user.email?.[0] ?? 'A').toUpperCase();
+
+                // Debug: test Supabase write access
+                console.log('✅ Auth OK:', user.email);
+                console.log('📦 Loading packages...');
+                await loadPackages();
+            } catch (e) {
+                console.error('Auth error:', e);
+                window.location.replace('index.html');
+            }
+        })();
+
+        // ============ LOGOUT ============
+        document.getElementById('logout-btn')?.addEventListener('click', async () => {
+            await supabase.auth.signOut();
+            window.location.replace('index.html');
+        });
+
+        // Make functions global for onclick handlers
+        window.openPackageModal = openPackageModal;
+        window.closePackageModal = closePackageModal;
+        window.savePackage = savePackage;
+        window.deletePackage = deletePackage;
+        window.handleImageSelect = handleImageSelect;
+        window.clearImage = clearImage;
+    </script>
+</body>
+
+</html>

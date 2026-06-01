@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Seed Supabase - Pahlawan Malang</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body { font-family: monospace; background: #0f1b2d; color: #e2e8f0; padding: 32px; }
+  h1 { color: #ffb3b5; margin-bottom: 8px; }
+  p { color: #94a3b8; margin-bottom: 24px; }
+  button { background: #570013; color: white; border: none; padding: 14px 32px; border-radius: 8px; font-size: 16px; cursor: pointer; margin-right: 12px; }
+  button:hover { background: #800020; }
+  button:disabled { background: #444; cursor: not-allowed; }
+  #log { margin-top: 24px; background: #1e293b; padding: 20px; border-radius: 12px; min-height: 200px; white-space: pre-wrap; font-size: 13px; line-height: 1.8; }
+  .ok  { color: #4ade80; }
+  .err { color: #f87171; }
+  .inf { color: #60a5fa; }
+</style>
+</head>
+<body>
+<h1>🌱 Seed Supabase — Pahlawan Malang</h1>
+<p>Klik tombol di bawah untuk mengisi tabel <code>packages</code> dan <code>quizzes</code> di Supabase.</p>
+<button onclick="runSeed()" id="btn">▶ Jalankan Seed</button>
+<button onclick="document.getElementById('log').textContent=''">🗑 Clear Log</button>
+<div id="log">Siap. Klik tombol untuk mulai...\n</div>
+
+<script>
+const SUPABASE_URL = 'https://mttyclfloccfcesxtzxt.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10dHljbGZsb2NjZmNlc3h0enh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODIwMjksImV4cCI6MjA5NTQ1ODAyOX0.chRKDBH6zhMSQJoS_6t944mXP8GPv7v0NPPXBm_6XQE';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+function log(msg, type='inf') {
+  const el = document.getElementById('log');
+  el.innerHTML += `<span class="${type}">${msg}</span>\n`;
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── SEED DATA ────────────────────────────────────────────────────────────────
+
+const PACKAGES = [
+  {
+    id: 'pkg_pahlawan_malang',
+    title: 'Pahlawan Malang',
+    description: 'Kenali para pahlawan yang berjuang dari Kota Malang',
+    category: 'pahlawan',
+    is_active: true,
+  },
+  {
+    id: 'pkg_monumen_malang',
+    title: 'Monumen Malang',
+    description: 'Pelajari monumen dan landmark bersejarah di Kota Malang',
+    category: 'monumen',
+    is_active: true,
+  },
+];
+
+function makeQuestions(topic) {
+  // Generic placeholder questions — replace with real content in the editor
+  const q = (text, opts, correct) => ({ text, options: opts, correctIndex: correct });
+  const banks = {
+    'Hamid Rusdi': [
+      q('Kapan Hamid Rusdi gugur dalam pertempuran?', ['8 Maret 1949','10 November 1945','17 Agustus 1945','28 Oktober 1928'], 0),
+      q('Dari kota mana Hamid Rusdi berasal?', ['Malang','Surabaya','Jakarta','Bandung'], 0),
+      q('Nama terminal yang menggunakan nama Hamid Rusdi?', ['Terminal Hamid Rusdi','Terminal Arjosari','Terminal Landungsari','Terminal Gadang'], 0),
+      q('Di mana Hamid Rusdi dimakamkan?', ['TMP Malang','TMP Surabaya','TMP Jakarta','TMP Bandung'], 0),
+      q('Apa yang diperjuangkan Hamid Rusdi?', ['Kemerdekaan Indonesia','Kesejahteraan Rakyat','Pendidikan','Kebudayaan'], 0),
+    ],
+    'K.H Masjkur': [
+      q('K.H Masjkur dikenal sebagai tokoh dari organisasi?', ['Nahdlatul Ulama','Muhammadiyah','PSII','Persis'], 0),
+      q('K.H Masjkur pernah menjabat sebagai?', ['Menteri Agama','Menteri Dalam Negeri','Menteri Pendidikan','Gubernur'], 0),
+      q('K.H Masjkur berasal dari daerah?', ['Singosari, Malang','Batu, Malang','Kepanjen, Malang','Lawang, Malang'], 0),
+      q('K.H Masjkur berjuang di bidang?', ['Agama dan Politik','Militer','Ekonomi','Seni Budaya'], 0),
+      q('K.H Masjkur wafat pada tahun?', ['1992','1975','1980','2000'], 0),
+    ],
+    'Abdul Manan Wijaya': [
+      q('Abdul Manan Wijaya dikenal sebagai pejuang dari?', ['Malang','Blitar','Kediri','Pasuruan'], 0),
+      q('Perjuangan Abdul Manan Wijaya terutama di bidang?', ['Kemerdekaan','Ekonomi','Pendidikan','Seni'], 0),
+      q('Abdul Manan Wijaya berjuang pada masa?', ['Revolusi Kemerdekaan','Orde Baru','Reformasi','Kolonial Belanda awal'], 0),
+      q('Nama lengkap tokoh ini adalah?', ['Abdul Manan Wijaya','Abdul Manan Santoso','Abdul Manan Prasetyo','Abdul Manan Susilo'], 0),
+      q('Abdul Manan Wijaya dimakamkan di?', ['Malang','Surabaya','Blitar','Jakarta'], 0),
+    ],
+    'Abdul Gani': [
+      q('Abdul Gani adalah pahlawan dari kota?', ['Malang','Surabaya','Yogyakarta','Semarang'], 0),
+      q('Abdul Gani berjuang melawan?', ['Penjajah Belanda','Penjajah Jepang','Pemberontak','Kolonial Inggris'], 0),
+      q('Abdul Gani gugur pada masa?', ['Revolusi 1945-1949','Perang Dunia I','Orde Baru','Reformasi'], 0),
+      q('Abdul Gani dikenal sebagai tokoh?', ['Militer','Agama','Pendidikan','Ekonomi'], 0),
+      q('Nama lain atau gelar Abdul Gani?', ['Pejuang Malang','Pahlawan Nasional','Bapak Pendidikan','Ulama Besar'], 0),
+    ],
+    'Patung Hamid Rusdi': [
+      q('Di mana Patung Hamid Rusdi berada?', ['Terminal Hamid Rusdi','Alun-Alun Malang','Taman Merdeka','Museum Brawijaya'], 0),
+      q('Patung Hamid Rusdi dibuat untuk?', ['Mengenang jasa pahlawan','Hiasan kota','Atraksi wisata','Proyek pemerintah'], 0),
+      q('Bahan utama pembuatan patung umumnya adalah?', ['Perunggu atau beton','Kayu','Plastik','Kaca'], 0),
+      q('Patung Hamid Rusdi berada di kota?', ['Malang','Surabaya','Blitar','Kediri'], 0),
+      q('Siapa Hamid Rusdi?', ['Pahlawan kemerdekaan dari Malang','Wali kota Malang','Gubernur Jawa Timur','Panglima TNI'], 0),
+    ],
+    'Tugu Malang': [
+      q('Tugu Malang terletak di?', ['Pusat Kota Malang','Pinggiran Kota Malang','Kabupaten Malang','Kota Batu'], 0),
+      q('Tugu Malang dibangun pada zaman?', ['Kolonial Belanda','Kemerdekaan','Orde Baru','Reformasi'], 0),
+      q('Tugu Malang berfungsi sebagai?', ['Ikon dan landmark kota','Tempat ibadah','Pusat perbelanjaan','Kantor pemerintah'], 0),
+      q('Warna cat Tugu Malang adalah?', ['Putih','Merah','Kuning','Hijau'], 0),
+      q('Tugu Malang sering disebut juga?', ['Tugu Bundar','Tugu Pahlawan','Tugu Kemerdekaan','Tugu Pancasila'], 0),
+    ],
+    'Pesawat Mig-21': [
+      q('Di mana Monumen Pesawat Mig-21 berada?', ['Taman Krida Budaya','Alun-Alun Malang','Museum Brawijaya','Terminal Arjosari'], 0),
+      q('Pesawat Mig-21 adalah jenis pesawat?', ['Tempur','Penumpang','Kargo','Latih'], 0),
+      q('Monumen Pesawat Mig-21 merupakan simbol?', ['Kekuatan militer Indonesia','Pariwisata','Pendidikan','Perdagangan'], 0),
+      q('Negara asal pesawat Mig-21?', ['Uni Soviet/Rusia','Amerika Serikat','Inggris','Prancis'], 0),
+      q('Mig-21 digunakan oleh angkatan?', ['Udara','Darat','Laut','Kepolisian'], 0),
+    ],
+    'Monumen Juang 45': [
+      q('Monumen Juang 45 memperingati?', ['Perjuangan kemerdekaan 1945','Perang Dunia I','Reformasi 1998','G30S PKI'], 0),
+      q('Angka 45 pada nama monumen merujuk pada tahun?', ['1945','1954','1965','1975'], 0),
+      q('Monumen Juang 45 berada di kota?', ['Malang','Surabaya','Jakarta','Bandung'], 0),
+      q('Tujuan dibangunnya Monumen Juang 45?', ['Mengenang pejuang kemerdekaan','Menandai batas wilayah','Hiasan kota','Proyek swasta'], 0),
+      q('Kemerdekaan Indonesia diproklamasikan pada?', ['17 Agustus 1945','8 Maret 1945','10 November 1945','1 Juni 1945'], 0),
+    ],
+  };
+  return banks[topic] || banks['Hamid Rusdi'];
+}
+
+function makeLevels(topic) {
+  const qs = makeQuestions(topic);
+  return {
+    '1': { title: 'Level 1 - Dasar',    materi: `Pelajari tentang ${topic} pada level dasar ini.`,    questions: qs, requiredScore: 100, isLocked: false },
+    '2': { title: 'Level 2 - Menengah', materi: `Perdalam pengetahuanmu tentang ${topic}.`,            questions: qs, requiredScore: 100, isLocked: true  },
+    '3': { title: 'Level 3 - Mahir',    materi: `Uji pengetahuan mahir kamu tentang ${topic} di sini.`, questions: qs, requiredScore: 100, isLocked: true  },
+  };
+}
+
+const NOW = new Date().toISOString();
+const QUIZZES = [
+  // Pahlawan package
+  { id: 'quiz_hamid_rusdi',        package_id: 'pkg_pahlawan_malang', title: 'Hamid Rusdi',        hero_name: 'Hamid Rusdi',        description: 'Quiz tentang pahlawan Hamid Rusdi',        category: 'pahlawan', is_active: true, image_url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Hamid_Rusdi.jpg/220px-Hamid_Rusdi.jpg', created_at: NOW, updated_at: NOW },
+  { id: 'quiz_kh_masjkur',         package_id: 'pkg_pahlawan_malang', title: 'K.H Masjkur',        hero_name: 'K.H Masjkur',        description: 'Quiz tentang pahlawan K.H Masjkur',        category: 'pahlawan', is_active: true, image_url: '', created_at: NOW, updated_at: NOW },
+  { id: 'quiz_abdul_manan_wijaya', package_id: 'pkg_pahlawan_malang', title: 'Abdul Manan Wijaya', hero_name: 'Abdul Manan Wijaya', description: 'Quiz tentang Abdul Manan Wijaya',           category: 'pahlawan', is_active: true, image_url: '', created_at: NOW, updated_at: NOW },
+  { id: 'quiz_abdul_gani',         package_id: 'pkg_pahlawan_malang', title: 'Abdul Gani',         hero_name: 'Abdul Gani',         description: 'Quiz tentang pahlawan Abdul Gani',         category: 'pahlawan', is_active: true, image_url: '', created_at: NOW, updated_at: NOW },
+  // Monumen package
+  { id: 'quiz_patung_hamid_rusdi', package_id: 'pkg_monumen_malang',  title: 'Patung Hamid Rusdi', hero_name: 'Patung Hamid Rusdi', description: 'Quiz tentang Patung Hamid Rusdi',          category: 'monumen',  is_active: true, image_url: '', created_at: NOW, updated_at: NOW },
+  { id: 'quiz_tugu_malang',        package_id: 'pkg_monumen_malang',  title: 'Tugu Malang',        hero_name: 'Tugu Malang',        description: 'Quiz tentang Tugu Malang',                 category: 'monumen',  is_active: true, image_url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Tugu_Malang.jpg/320px-Tugu_Malang.jpg', created_at: NOW, updated_at: NOW },
+  { id: 'quiz_pesawat_mig21',      package_id: 'pkg_monumen_malang',  title: 'Pesawat Mig-21',     hero_name: 'Pesawat Mig-21',     description: 'Quiz tentang Monumen Pesawat Mig-21',      category: 'monumen',  is_active: true, image_url: '', created_at: NOW, updated_at: NOW },
+  { id: 'quiz_monumen_juang45',    package_id: 'pkg_monumen_malang',  title: 'Monumen Juang 45',   hero_name: 'Monumen Juang 45',   description: 'Quiz tentang Monumen Juang 45',            category: 'monumen',  is_active: true, image_url: '', created_at: NOW, updated_at: NOW },
+];
+
+async function upsert(table, rows) {
+  const { error } = await sb.from(table).upsert(rows, { onConflict: 'id' });
+  if (error) throw error;
+}
+
+async function runSeed() {
+  document.getElementById('btn').disabled = true;
+  document.getElementById('log').textContent = '';
+  log('🚀 Mulai seed...\n');
+
+  try {
+    // 1. Packages
+    log('📦 Menyimpan packages...', 'inf');
+    try {
+      await upsert('packages', PACKAGES);
+      log(`   ✅ ${PACKAGES.length} packages berhasil disimpan`, 'ok');
+    } catch(pkgErr) {
+      log(`   ⚠️ Packages error: ${pkgErr.message}`, 'err');
+      log(`   → Coba tanpa field bermasalah, lanjut ke quizzes...`, 'inf');
+    }
+
+    // 2. Quizzes
+    log('\n📝 Menyimpan quizzes...', 'inf');
+    for (const q of QUIZZES) {
+      const row = { ...q, levels: makeLevels(q.title), updated_at: NOW };
+      await upsert('quizzes', [row]);
+      log(`   ✅ Quiz: ${q.title}`, 'ok');
+    }
+
+    log('\n🎉 SELESAI! Buka app Flutter sekarang — homepage harusnya sudah terisi.', 'ok');
+    log('\nPackages di Supabase:', 'inf');
+    PACKAGES.forEach(p => log(`  • ${p.title} (${p.id})`, 'inf'));
+    log('\nQuizzes di Supabase:', 'inf');
+    QUIZZES.forEach(q => log(`  • ${q.title} → ${q.package_id}`, 'inf'));
+
+  } catch (e) {
+    log('\n❌ ERROR: ' + e.message, 'err');
+    if (e.message.includes('column')) log('  → Kolom tidak ada di tabel. Sesuaikan nama kolom di seed data.', 'err');
+    else if (e.message.includes('RLS') || e.message.includes('policy')) log('  → RLS memblokir insert. Nonaktifkan RLS di Supabase dulu.', 'err');
+    else if (e.message.includes('relation') || e.message.includes('does not exist')) log('  → Tabel belum dibuat di Supabase.', 'err');
+    log('\nCek browser console (F12) untuk detail lengkap.', 'err');
+    console.error(e);
+  }
+
+  document.getElementById('btn').disabled = false;
+}
+</script>
+</body>
+</html>

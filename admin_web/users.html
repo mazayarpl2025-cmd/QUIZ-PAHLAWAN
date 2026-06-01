@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kelola User — Pahlawan Malang</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; }
+body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f4f5f7; }
+.material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400; font-size: 20px; line-height: 1; }
+
+/* Sidebar */
+.sidebar { background: linear-gradient(180deg, #1a1a2e 0%, #16213e 60%, #0f3460 100%); }
+.nav-link { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; color: rgba(255,255,255,0.55); font-size: 13px; font-weight: 600; transition: all .18s; text-decoration: none; }
+.nav-link:hover { background: rgba(255,255,255,0.08); color: white; }
+.nav-link.active { background: rgba(87,0,19,0.45); color: white; border-left: 3px solid #ff6b81; }
+
+/* Toast */
+.toast { position: fixed; bottom: 28px; right: 28px; z-index: 9999; background: #1a1a2e; color: white; padding: 12px 22px 12px 16px; border-radius: 14px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 32px rgba(0,0,0,0.25); transform: translateY(80px); opacity: 0; transition: all .3s cubic-bezier(0.175,0.885,0.32,1.275); pointer-events: none; }
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.error { background: #7f1d1d; }
+.toast.success { background: #14532d; }
+
+/* Modal */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(4px); z-index: 500; display: none; align-items: center; justify-content: center; padding: 20px; }
+.modal-overlay.open { display: flex; }
+.modal-box { background: white; border-radius: 24px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: 0 32px 80px rgba(0,0,0,0.25); animation: popIn .25s cubic-bezier(0.175,0.885,0.32,1.275); }
+@keyframes popIn { from { transform: scale(0.92) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+
+/* Confirm modal */
+.confirm-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 600; display: none; align-items: center; justify-content: center; padding: 20px; }
+.confirm-overlay.open { display: flex; }
+
+/* Table rows */
+.user-row { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid #f0f0f0; transition: background .12s; }
+.user-row:hover { background: #fafafa; }
+.user-row:last-child { border-bottom: none; }
+
+/* Avatar */
+.avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: white; flex-shrink: 0; overflow: hidden; }
+
+/* Badges */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+.badge-admin { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.badge-user { background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; }
+
+/* Stats cards */
+.stat-card { background: white; border-radius: 18px; padding: 20px 24px; border: 1px solid #e8e8e8; }
+
+/* Search input */
+.search-wrap { position: relative; }
+.search-wrap .material-symbols-outlined { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #9ca3af; }
+.search-input { width: 100%; padding: 10px 14px 10px 38px; border: 1.5px solid #e5e7eb; border-radius: 12px; font-size: 13px; font-family: inherit; outline: none; transition: border-color .15s; }
+.search-input:focus { border-color: #570013; box-shadow: 0 0 0 3px rgba(87,0,19,0.07); }
+
+/* Filter select */
+.filter-select { padding: 10px 14px; border: 1.5px solid #e5e7eb; border-radius: 12px; font-size: 13px; font-family: inherit; outline: none; cursor: pointer; background: white; transition: border-color .15s; }
+.filter-select:focus { border-color: #570013; }
+
+/* Page btn */
+.page-btn { width: 32px; height: 32px; border: 1.5px solid #e5e7eb; border-radius: 8px; background: white; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .12s; }
+.page-btn:hover:not(:disabled) { border-color: #570013; color: #570013; }
+.page-btn.active { background: #570013; color: white; border-color: #570013; }
+.page-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+/* Podium */
+.podium-block { display: flex; flex-direction: column; align-items: center; flex: 1; }
+.podium-bar { width: 100%; border-radius: 12px 12px 0 0; display: flex; align-items: center; justify-content: center; }
+
+/* Action btns */
+.action-btn { width: 30px; height: 30px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .12s; font-size: 0; }
+.action-btn .material-symbols-outlined { font-size: 16px; }
+.btn-view { background: #f0f9ff; color: #0369a1; }
+.btn-view:hover { background: #bae6fd; }
+.btn-reset { background: #fff7ed; color: #c2410c; }
+.btn-reset:hover { background: #fed7aa; }
+.btn-delete { background: #fff1f2; color: #be123c; }
+.btn-delete:hover { background: #fecdd3; }
+
+/* Loading spinner */
+.spin { display: inline-block; width: 20px; height: 20px; border: 2.5px solid #e5e7eb; border-top-color: #570013; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- Toast -->
+<div id="toast" class="toast">
+  <span class="material-symbols-outlined" id="toast-icon">check_circle</span>
+  <span id="toast-msg">Berhasil</span>
+</div>
+
+<!-- Confirm Dialog -->
+<div id="confirm-overlay" class="confirm-overlay">
+  <div style="background:white;border-radius:20px;padding:28px;max-width:380px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.2);">
+    <div style="width:56px;height:56px;border-radius:50%;background:#fef2f2;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+      <span class="material-symbols-outlined" style="color:#dc2626;font-size:26px;">warning</span>
+    </div>
+    <h3 id="confirm-title" style="font-size:17px;font-weight:800;color:#111;margin-bottom:8px;"></h3>
+    <p id="confirm-msg" style="font-size:13px;color:#6b7280;margin-bottom:24px;line-height:1.5;"></p>
+    <div style="display:flex;gap:10px;justify-content:center;">
+      <button id="confirm-cancel" style="padding:10px 24px;border:1.5px solid #e5e7eb;border-radius:12px;background:white;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">Batal</button>
+      <button id="confirm-ok" style="padding:10px 24px;border:none;border-radius:12px;background:#dc2626;color:white;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div id="detail-modal" class="modal-overlay">
+  <div class="modal-box">
+    <div id="modal-header" style="padding:24px 24px 0; display:flex; align-items:center; gap:16px;">
+      <div id="modal-avatar" class="avatar" style="width:56px;height:56px;font-size:22px;"></div>
+      <div>
+        <h3 id="modal-name" style="font-size:18px;font-weight:800;color:#111;"></h3>
+        <p id="modal-email" style="font-size:13px;color:#6b7280;"></p>
+      </div>
+      <button onclick="closeModal()" style="margin-left:auto;background:none;border:none;cursor:pointer;padding:4px;">
+        <span class="material-symbols-outlined" style="color:#9ca3af;">close</span>
+      </button>
+    </div>
+    <div id="modal-body" style="padding:20px 24px 24px;"></div>
+  </div>
+</div>
+
+<!-- Layout -->
+<div style="display:flex;min-height:100vh;">
+
+  <!-- SIDEBAR - UNIFIED VERSION -->
+<aside class="w-[260px] h-full fixed left-0 top-0 sidebar-gradient flex flex-col z-50 shadow-xl">
+    <div class="px-5 py-6 border-b border-white/10">
+        <div class="flex justify-center mb-3">
+            <img src="assets/logo.darkmode.png" alt="Logo" class="h-16 w-auto object-contain" onerror="this.style.display='none'">
+        </div>
+        <div class="text-[10px] font-bold tracking-widest text-white/40 uppercase mb-1 text-center">Admin Panel</div>
+        <h1 class="text-xl font-bold text-white text-center">Pahlawan Malang</h1>
+        <p class="text-xs text-white/40 mt-1.5 text-center" id="admin-email">Memuat...</p>
+    </div>
+    <nav class="flex-1 px-3 py-4">
+        <div class="text-[10px] font-bold text-white/30 uppercase px-3 py-2">Menu Utama</div>
+        
+        <!-- Kelola Quiz -->
+        <a href="dashboard.html" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm transition-all">
+            <span class="material-symbols-outlined text-xl">quiz</span>
+            <span>Kelola Quiz</span>
+        </a>
+        
+        <!-- Kelola Paket -->
+        <a href="packages.html" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm transition-all">
+            <span class="material-symbols-outlined text-xl">inventory_2</span>
+            <span>Kelola Paket</span>
+        </a>
+        
+        <!-- Kelola User -->
+        <a href="users.html" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm transition-all">
+            <span class="material-symbols-outlined text-xl">group</span>
+            <span>Kelola User</span>
+        </a>
+        
+        <!-- Analytics -->
+        <a href="analytics.html" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm transition-all">
+            <span class="material-symbols-outlined text-xl">analytics</span>
+            <span>Analytics</span>
+        </a>
+    </nav>
+    <div class="p-4 border-t border-white/15">
+        <button id="logout-btn" class="flex items-center gap-3 w-full px-3 py-2.5 text-white/50 hover:bg-red-900/30 rounded-xl text-sm transition-all">
+            <span class="material-symbols-outlined text-xl">logout</span>
+            <span>Keluar</span>
+        </button>
+    </div>
+</aside>
+
+  <!-- MAIN -->
+  <main style="margin-left:240px;flex:1;padding:0;">
+
+    <!-- Topbar -->
+    <header style="position:sticky;top:0;background:rgba(244,245,247,0.92);backdrop-filter:blur(12px);border-bottom:1px solid #e8e8e8;padding:14px 32px;display:flex;align-items:center;z-index:10;">
+      <div>
+        <h1 style="font-size:18px;font-weight:800;color:#1a1a2e;">Kelola User</h1>
+        <p id="topbar-sub" style="font-size:12px;color:#9ca3af;margin-top:1px;">Memuat data...</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button onclick="loadUsers()" id="refresh-btn" style="display:flex;align-items:center;gap:6px;padding:8px 16px;background:white;border:1.5px solid #e5e7eb;border-radius:12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s;" onmouseover="this.style.borderColor='#570013'" onmouseout="this.style.borderColor='#e5e7eb'">
+          <span class="material-symbols-outlined" style="font-size:16px;">refresh</span> Refresh
+        </button>
+        <div id="admin-avatar" style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#570013,#800020);display:flex;align-items:center;justify-content:center;color:white;font-weight:800;font-size:14px;">A</div>
+      </div>
+    </header>
+
+    <div style="padding:28px 32px;max-width:1200px;">
+
+      <!-- Stats Row -->
+      <div id="stats-row" style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px;">
+        <div class="stat-card">
+          <div style="font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">Total User</div>
+          <div id="stat-total" style="font-size:28px;font-weight:800;color:#1a1a2e;">—</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">Admin</div>
+          <div id="stat-admin" style="font-size:28px;font-weight:800;color:#570013;">—</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">Avg Skor</div>
+          <div id="stat-avg" style="font-size:28px;font-weight:800;color:#1a1a2e;">—</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">Top Skor</div>
+          <div id="stat-top" style="font-size:28px;font-weight:800;color:#1a1a2e;">—</div>
+        </div>
+      </div>
+
+      <!-- Podium -->
+      <div id="podium-wrap" class="stat-card" style="margin-bottom:24px;padding:24px;display:none;">
+        <div style="font-size:13px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.07em;margin-bottom:20px;text-align:center;">🏆 Top 3 Leaderboard</div>
+        <div id="podium" style="display:flex;align-items:flex-end;justify-content:center;gap:16px;height:160px;"></div>
+      </div>
+
+      <!-- Controls -->
+      <div class="stat-card" style="margin-bottom:20px;padding:16px 20px;">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+          <div class="search-wrap" style="flex:1;min-width:200px;">
+            <span class="material-symbols-outlined" style="font-size:17px;">search</span>
+            <input id="search-input" class="search-input" type="text" placeholder="Cari nama atau email...">
+          </div>
+          <select id="sort-select" class="filter-select">
+            <option value="score_desc">Skor Tertinggi</option>
+            <option value="score_asc">Skor Terendah</option>
+            <option value="name_asc">Nama A → Z</option>
+            <option value="name_desc">Nama Z → A</option>
+            <option value="level_desc">Level Tertinggi</option>
+          </select>
+          <select id="role-filter" class="filter-select">
+            <option value="all">Semua Role</option>
+            <option value="user">User Saja</option>
+            <option value="admin">Admin Saja</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- User List -->
+      <div class="stat-card" style="padding:0;overflow:hidden;">
+        <!-- Header -->
+        <div style="display:flex;align-items:center;gap:14px;padding:12px 20px;background:#f9fafb;border-bottom:1px solid #f0f0f0;font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.07em;">
+          <div style="width:32px;text-align:center;">#</div>
+          <div style="width:40px;"></div>
+          <div style="flex:1;">Nama / Email</div>
+          <div style="width:80px;text-align:center;">Level</div>
+          <div style="width:90px;text-align:right;">Skor</div>
+          <div style="width:60px;text-align:center;">Role</div>
+          <div style="width:96px;text-align:right;">Aksi</div>
+        </div>
+        <div id="users-list">
+          <div style="text-align:center;padding:48px 20px;">
+            <div class="spin" style="margin:0 auto 12px;"></div>
+            <p style="color:#9ca3af;font-size:13px;">Memuat user...</p>
+          </div>
+        </div>
+        <div id="users-empty" style="display:none;text-align:center;padding:48px 20px;">
+          <span class="material-symbols-outlined" style="font-size:48px;color:#d1d5db;display:block;margin-bottom:8px;">person_off</span>
+          <p style="color:#9ca3af;font-size:13px;">Tidak ada user ditemukan</p>
+        </div>
+      </div>
+
+      <!-- Pagination -->
+      <div id="pagination" style="display:none;margin-top:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <p id="page-info" style="font-size:12px;color:#9ca3af;"></p>
+        <div id="page-btns" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://mttyclfloccfcesxtzxt.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10dHljbGZsb2NjZmNlc3h0enh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODIwMjksImV4cCI6MjA5NTQ1ODAyOX0.chRKDBH6zhMSQJoS_6t944mXP8GPv7v0NPPXBm_6XQE';
+const ADMIN_EMAILS = ['mazayaannabidah@gmail.com', 'mazayarpl2025@gmail.com'];
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ── State ────────────────────────────────────────────────────────────────────
+let allUsers = [];
+let currentPage = 0;
+const PAGE_SIZE = 15;
+
+// ── Avatar colors ─────────────────────────────────────────────────────────────
+const AVATAR_COLORS = ['#570013','#0f3460','#1b4332','#4c1d95','#7c2d12','#1e3a5f','#374151','#065f46'];
+function avatarColor(name) {
+  let h = 0;
+  for (let i = 0; i < (name||'').length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
+  return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length];
+}
+function makeAvatar(name, size=40, avatarUrl='') {
+  const initials = (name||'?').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+  if (avatarUrl) return `<img src="${avatarUrl}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;" onerror="this.outerHTML='<div class=\\'avatar\\' style=\\'width:${size}px;height:${size}px;background:${avatarColor(name)};font-size:${Math.round(size*0.36)}px;\\'>${initials}</div>'">`;
+  return `<div class="avatar" style="width:${size}px;height:${size}px;background:${avatarColor(name)};font-size:${Math.round(size*0.36)}px;">${initials}</div>`;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function esc(t) {
+  const d = document.createElement('div'); d.textContent = t ?? ''; return d.innerHTML;
+}
+
+let toastTimer;
+function showToast(msg, type='success') {
+  const el = document.getElementById('toast');
+  const icon = document.getElementById('toast-icon');
+  const txt = document.getElementById('toast-msg');
+  txt.textContent = msg;
+  icon.textContent = type==='error' ? 'error' : type==='warning' ? 'warning' : 'check_circle';
+  el.className = `toast show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+function confirm2(title, msg, okLabel='Hapus', danger=true) {
+  return new Promise(resolve => {
+    document.getElementById('confirm-title').textContent = title;
+    document.getElementById('confirm-msg').textContent = msg;
+    const okBtn = document.getElementById('confirm-ok');
+    okBtn.textContent = okLabel;
+    okBtn.style.background = danger ? '#dc2626' : '#570013';
+    document.getElementById('confirm-overlay').classList.add('open');
+    const cleanup = res => {
+      document.getElementById('confirm-overlay').classList.remove('open');
+      okBtn.onclick = null; document.getElementById('confirm-cancel').onclick = null;
+      resolve(res);
+    };
+    okBtn.onclick = () => cleanup(true);
+    document.getElementById('confirm-cancel').onclick = () => cleanup(false);
+  });
+}
+
+// ── Filter / sort ─────────────────────────────────────────────────────────────
+function applyFilters() {
+  const search = document.getElementById('search-input').value.trim().toLowerCase();
+  const sort = document.getElementById('sort-select').value;
+  const role = document.getElementById('role-filter').value;
+
+  let list = [...allUsers];
+  if (search) list = list.filter(u => u.name.toLowerCase().includes(search) || u.email.toLowerCase().includes(search));
+  if (role === 'admin') list = list.filter(u => u.isAdmin);
+  if (role === 'user')  list = list.filter(u => !u.isAdmin);
+
+  list.sort((a,b) => {
+    if (sort==='name_asc')   return a.name.localeCompare(b.name);
+    if (sort==='name_desc')  return b.name.localeCompare(a.name);
+    if (sort==='score_asc')  return a.score - b.score;
+    if (sort==='level_desc') return b.level - a.level;
+    return b.score - a.score;
+  });
+  return list;
+}
+
+// ── Render podium ──────────────────────────────────────────────────────────────
+function renderPodium(top3) {
+  const wrap = document.getElementById('podium-wrap');
+  const podium = document.getElementById('podium');
+  if (!top3.length) { wrap.style.display='none'; return; }
+  wrap.style.display='block';
+
+  const order = [top3[1], top3[0], top3[2]];
+  const heights = [90, 130, 60];
+  const medals = ['🥈','🥇','🥉'];
+  const colors = ['#cbd5e1','#fbbf24','#fb923c'];
+  const ranks = [2,1,3];
+
+  podium.innerHTML = order.map((u,i) => {
+    if (!u) return `<div class="podium-block" style="flex:1;"></div>`;
+    return `
+      <div class="podium-block">
+        ${makeAvatar(u.name, ranks[i]===1?52:44, u.avatarUrl)}
+        <div style="font-size:11px;font-weight:700;color:#374151;margin-top:6px;max-width:72px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(u.name)}</div>
+        <div style="font-size:12px;font-weight:800;color:#570013;">${u.score} pts</div>
+        <div class="podium-bar" style="height:${heights[i]}px;background:${colors[i]};margin-top:8px;">
+          <span style="font-size:24px;">${medals[i]}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── Render list ────────────────────────────────────────────────────────────────
+function renderUsers() {
+  const filtered = applyFilters();
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  if (currentPage >= totalPages) currentPage = 0;
+  const start = currentPage * PAGE_SIZE;
+  const page = filtered.slice(start, start + PAGE_SIZE);
+
+  const list = document.getElementById('users-list');
+  const empty = document.getElementById('users-empty');
+  const search = document.getElementById('search-input').value.trim();
+
+  // Podium only when no filter active
+  if (!search) renderPodium(applyFilters().slice(0,3));
+  else document.getElementById('podium-wrap').style.display='none';
+
+  // Stats
+  document.getElementById('stat-total').textContent = allUsers.length;
+  document.getElementById('stat-admin').textContent = allUsers.filter(u=>u.isAdmin).length;
+  const avg = allUsers.length ? Math.round(allUsers.reduce((s,u)=>s+u.score,0)/allUsers.length) : 0;
+  document.getElementById('stat-avg').textContent = avg;
+  const top = allUsers.length ? Math.max(...allUsers.map(u=>u.score)) : 0;
+  document.getElementById('stat-top').textContent = top;
+  document.getElementById('topbar-sub').textContent = `${filtered.length} user ditemukan (${allUsers.length} total)`;
+
+  if (!page.length) {
+    list.innerHTML=''; empty.style.display='block';
+    document.getElementById('pagination').style.display='none';
+    return;
+  }
+  empty.style.display='none';
+
+  list.innerHTML = page.map((u,i) => {
+    const rank = start + i + 1;
+    let rankEl;
+    if (rank===1) rankEl=`<span style="font-size:20px;">🥇</span>`;
+    else if (rank===2) rankEl=`<span style="font-size:20px;">🥈</span>`;
+    else if (rank===3) rankEl=`<span style="font-size:20px;">🥉</span>`;
+    else rankEl=`<span style="width:26px;height:26px;border-radius:50%;background:#f0f0f0;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#6b7280;">${rank}</span>`;
+
+    const roleTag = u.isAdmin
+      ? `<span class="badge badge-admin">Admin</span>`
+      : `<span class="badge badge-user">User</span>`;
+
+    return `
+      <div class="user-row" data-id="${esc(u.id)}">
+        <div style="width:32px;text-align:center;">${rankEl}</div>
+        <div style="width:40px;">${makeAvatar(u.name,40,u.avatarUrl)}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:700;color:#1a1a2e;">${esc(u.name)}</div>
+          <div style="font-size:11px;color:#9ca3af;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(u.email)}</div>
+        </div>
+        <div style="width:80px;text-align:center;font-size:12px;color:#6b7280;">
+          Lv.${u.level} · ${u.achievements}🏆
+        </div>
+        <div style="width:90px;text-align:right;">
+          <span style="font-size:14px;font-weight:800;color:#570013;">${u.score}</span>
+          <span style="font-size:10px;color:#9ca3af;"> pts</span>
+        </div>
+        <div style="width:60px;text-align:center;">${roleTag}</div>
+        <div style="width:96px;display:flex;gap:4px;justify-content:flex-end;">
+          <button class="action-btn btn-view" onclick="openDetail('${esc(u.id)}')" title="Lihat Detail">
+            <span class="material-symbols-outlined">person</span>
+          </button>
+          <button class="action-btn btn-reset" onclick="resetUser('${esc(u.id)}','${esc(u.name)}')" title="Reset Progress">
+            <span class="material-symbols-outlined">restart_alt</span>
+          </button>
+          <button class="action-btn btn-delete" onclick="deleteUser('${esc(u.id)}','${esc(u.name)}')" title="Hapus User">
+            <span class="material-symbols-outlined">delete</span>
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Pagination
+  const pag = document.getElementById('pagination');
+  const info = document.getElementById('page-info');
+  const btns = document.getElementById('page-btns');
+  if (totalPages > 1) {
+    pag.style.display='flex';
+    info.textContent = `Halaman ${currentPage+1} / ${totalPages} · ${filtered.length} user`;
+    let b = `<button class="page-btn" onclick="changePage(${currentPage-1})" ${currentPage===0?'disabled':''}>‹</button>`;
+    for (let i=0;i<totalPages;i++) {
+      if (i===0||i===totalPages-1||(i>=currentPage-2&&i<=currentPage+2))
+        b += `<button class="page-btn ${i===currentPage?'active':''}" onclick="changePage(${i})">${i+1}</button>`;
+      else if (i===currentPage-3||i===currentPage+3)
+        b += `<span style="padding:0 4px;line-height:32px;color:#9ca3af;">…</span>`;
+    }
+    b += `<button class="page-btn" onclick="changePage(${currentPage+1})" ${currentPage===totalPages-1?'disabled':''}>›</button>`;
+    btns.innerHTML = b;
+  } else { pag.style.display='none'; }
+}
+
+// ── Load from Supabase ─────────────────────────────────────────────────────────
+window.loadUsers = async function() {
+  const list = document.getElementById('users-list');
+  list.innerHTML = `<div style="text-align:center;padding:48px 20px;"><div class="spin" style="margin:0 auto 12px;"></div><p style="color:#9ca3af;font-size:13px;">Memuat user...</p></div>`;
+  document.getElementById('podium-wrap').style.display='none';
+
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, name, email, total_score, total_levels, role, isAdmin, avatarUrl, lastLogin, achievements')
+      .order('total_score', { ascending: false });
+
+    if (error) throw error;
+
+    allUsers = (data || []).map(u => ({
+      id:           u.id,
+      name:         u.name || u.email?.split('@')[0] || 'Unknown',
+      email:        u.email || '',
+      score:        u.total_score ?? 0,
+      level:        u.total_levels ?? 1,
+      achievements: u.achievements ?? 0,
+      avatarUrl:    u.avatarUrl || '',
+      isAdmin:      u.isAdmin === true || u.role === 'admin',
+      role:         u.role || 'user',
+      lastLogin:    u.lastLogin ? String(u.lastLogin).slice(0,10) : '-',
+    }));
+
+    currentPage = 0;
+    renderUsers();
+  } catch(e) {
+    console.error('loadUsers error:', e);
+    list.innerHTML = `
+      <div style="text-align:center;padding:48px 20px;">
+        <span class="material-symbols-outlined" style="font-size:48px;color:#fca5a5;display:block;margin-bottom:8px;">error</span>
+        <p style="color:#dc2626;font-size:13px;margin-bottom:12px;">Gagal memuat: ${esc(e.message)}</p>
+        <button onclick="loadUsers()" style="padding:8px 20px;background:#570013;color:white;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">Coba Lagi</button>
+      </div>`;
+  }
+};
+
+// ── Actions ────────────────────────────────────────────────────────────────────
+window.changePage = function(p) { currentPage=p; renderUsers(); };
+
+window.openDetail = function(id) {
+  const u = allUsers.find(x=>x.id===id); if (!u) return;
+  document.getElementById('modal-avatar').innerHTML = makeAvatar(u.name, 56, u.avatarUrl);
+  document.getElementById('modal-avatar').style.background = 'transparent';
+  document.getElementById('modal-name').textContent = u.name;
+  document.getElementById('modal-email').textContent = u.email;
+  document.getElementById('modal-body').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
+      ${[
+        ['Skor Total', u.score+' pts', '#570013'],
+        ['Level', 'Level '+u.level, '#0369a1'],
+        ['Piala', u.achievements+' 🏆', '#b45309'],
+        ['Login Terakhir', u.lastLogin, '#374151'],
+        ['Role', u.isAdmin?'👑 Admin':'👤 User', u.isAdmin?'#991b1b':'#0369a1'],
+        ['ID', u.id.slice(0,16)+'…', '#6b7280'],
+      ].map(([lbl,val,col])=>`
+        <div style="background:#f9fafb;border-radius:12px;padding:12px 16px;">
+          <div style="font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px;">${lbl}</div>
+          <div style="font-size:14px;font-weight:800;color:${col};">${val}</div>
+        </div>`).join('')}
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;border-top:1px solid #f0f0f0;padding-top:16px;">
+      <button onclick="resetUser('${esc(u.id)}','${esc(u.name)}');closeModal()" style="padding:9px 18px;border:1.5px solid #fed7aa;border-radius:12px;background:#fff7ed;color:#c2410c;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:6px;">
+        <span class="material-symbols-outlined" style="font-size:15px;">restart_alt</span> Reset Progress
+      </button>
+      <button onclick="deleteUser('${esc(u.id)}','${esc(u.name)}');closeModal()" style="padding:9px 18px;border:none;border-radius:12px;background:#dc2626;color:white;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:6px;">
+        <span class="material-symbols-outlined" style="font-size:15px;">delete</span> Hapus User
+      </button>
+    </div>`;
+  document.getElementById('detail-modal').classList.add('open');
+};
+
+window.closeModal = function() { document.getElementById('detail-modal').classList.remove('open'); };
+
+window.resetUser = async function(id, name) {
+  const ok = await confirm2('Reset Progress', `Reset semua skor dan level ${name}?\n\nTindakan ini tidak bisa dibatalkan.`, 'Reset', true);
+  if (!ok) return;
+  try {
+    const { error } = await supabase
+      .from('users')
+      .update({ total_score: 0, total_levels: 1, achievements: 0 })
+      .eq('id', id);
+    if (error) throw error;
+    const u = allUsers.find(x=>x.id===id);
+    if (u) { u.score=0; u.level=1; u.achievements=0; }
+    renderUsers();
+    showToast(`Progress ${name} berhasil direset`);
+  } catch(e) {
+    console.error('resetUser error:', e);
+    showToast('Gagal reset: '+e.message, 'error');
+  }
+};
+
+window.deleteUser = async function(id, name) {
+  const ok = await confirm2('Hapus User', `Hapus akun ${name} secara permanen?\n\nData tidak bisa dipulihkan.`, 'Hapus Permanen', true);
+  if (!ok) return;
+  try {
+    const { error } = await supabase.from('users').delete().eq('id', id);
+    if (error) throw error;
+    allUsers = allUsers.filter(u=>u.id!==id);
+    renderUsers();
+    showToast(`${name} berhasil dihapus`, 'success');
+  } catch(e) {
+    console.error('deleteUser error:', e);
+    showToast('Gagal hapus: '+e.message, 'error');
+  }
+};
+
+// ── Auth guard ─────────────────────────────────────────────────────────────────
+(async () => {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    const user = session?.user ?? null;
+    if (!user || !ADMIN_EMAILS.includes(user.email?.toLowerCase())) {
+      await supabase.auth.signOut();
+      window.location.replace('index.html');
+      return;
+    }
+    document.getElementById('admin-email').textContent = user.email;
+    document.getElementById('admin-avatar').textContent = (user.email?.[0]??'A').toUpperCase();
+    await loadUsers();
+  } catch(e) {
+    console.error('Auth error:', e);
+    window.location.replace('index.html');
+  }
+})();
+
+document.getElementById('logout-btn')?.addEventListener('click', async () => {
+  await supabase.auth.signOut();
+  window.location.replace('index.html');
+});
+
+// ── Event listeners ─────────────────────────────────────────────────────────────
+document.getElementById('search-input').addEventListener('input', () => { currentPage=0; renderUsers(); });
+document.getElementById('sort-select').addEventListener('change', () => { currentPage=0; renderUsers(); });
+document.getElementById('role-filter').addEventListener('change', () => { currentPage=0; renderUsers(); });
+
+// Close modal on backdrop click
+document.getElementById('detail-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+</script>
+</body>
+</html>

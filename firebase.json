@@ -1,0 +1,67 @@
+{
+  "hosting": {
+    "site": "pas-x-7f799",
+    "public": "admin_web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "README.md"
+    ]
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "pas-x-7f799",
+          "appId": "1:470267358214:android:3bf8c22ddf07daf778a787",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "pas-x-7f799",
+          "configurations": {
+            "android": "1:470267358214:android:3bf8c22ddf07daf778a787",
+            "ios": "1:470267358214:ios:ec6dcc8f122b28ad78a787",
+            "macos": "1:470267358214:ios:ec6dcc8f122b28ad78a787",
+            "web": "1:470267358214:web:86428d776fb7aeb778a787",
+            "windows": "1:470267358214:web:d41577df183bc08f78a787"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "location": "nam5",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "disallowLegacyRuntimeConfig": true,
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "predeploy": [
+        "npm --prefix \"$RESOURCE_DIR\" run lint"
+      ]
+    }
+  ],
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Quiz Pahlawan",
+        "supportEmail": "mazayarpl2025@gmail.com"
+      }
+    }
+  }
+}

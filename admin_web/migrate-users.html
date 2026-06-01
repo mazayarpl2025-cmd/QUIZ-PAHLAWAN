@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Migrate Users: Firestore → Supabase</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f1b2d; color: #e2e8f0; padding: 32px; min-height: 100vh; }
+  h1 { color: #ffb3b5; margin-bottom: 4px; font-size: 22px; }
+  .subtitle { color: #64748b; font-size: 13px; margin-bottom: 28px; }
+
+  .card { background: #1e293b; border-radius: 14px; padding: 24px; margin-bottom: 20px; border: 1px solid #334155; }
+  .card h2 { font-size: 14px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 16px; }
+
+  .step { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: #94a3b8; }
+  .step-num { width: 24px; height: 24px; border-radius: 50%; background: #570013; color: white; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+  .btn { padding: 12px 28px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all .2s; }
+  .btn-primary { background: #570013; color: white; }
+  .btn-primary:hover:not(:disabled) { background: #800020; transform: translateY(-1px); }
+  .btn-secondary { background: #1e3a5f; color: #93c5fd; }
+  .btn-secondary:hover:not(:disabled) { background: #1e40af; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none !important; }
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+
+  #log { background: #0f172a; border-radius: 10px; padding: 18px; min-height: 180px; max-height: 420px; overflow-y: auto; font-family: monospace; font-size: 12px; line-height: 1.9; border: 1px solid #1e293b; }
+  .ok   { color: #4ade80; }
+  .err  { color: #f87171; }
+  .inf  { color: #60a5fa; }
+  .warn { color: #fbbf24; }
+
+  .progress-bar-wrap { background: #0f172a; border-radius: 8px; height: 8px; margin-top: 12px; overflow: hidden; display: none; }
+  .progress-bar { height: 100%; background: linear-gradient(90deg, #570013, #800020); border-radius: 8px; transition: width .3s; width: 0%; }
+
+  .stat-row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
+  .stat-box { background: #0f172a; border-radius: 10px; padding: 14px 20px; flex: 1; min-width: 120px; text-align: center; border: 1px solid #1e293b; }
+  .stat-box .val { font-size: 28px; font-weight: 800; color: #fff; }
+  .stat-box .lbl { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+  .schema-box { background: #0f172a; border-radius: 8px; padding: 14px; font-family: monospace; font-size: 12px; color: #7dd3fc; line-height: 1.7; margin-top: 10px; overflow-x: auto; border: 1px solid #1e293b; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 700; }
+  .tag-required { background: #7f1d1d; color: #fca5a5; }
+  .tag-optional { background: #1e3a5f; color: #93c5fd; }
+</style>
+</head>
+<body>
+
+<h1>🔄 Migrate Users: Firestore → Supabase</h1>
+<p class="subtitle">One-time migration tool · Pahlawan Malang Admin</p>
+
+<!-- Step guide -->
+<div class="card">
+  <h2>Cara Penggunaan</h2>
+  <div class="step"><div class="step-num">1</div>Pastikan tabel <code>users</code> sudah ada di Supabase (lihat schema di bawah)</div>
+  <div class="step"><div class="step-num">2</div>Klik <strong>Preview Firestore Users</strong> — data ditampilkan tanpa disimpan</div>
+  <div class="step"><div class="step-num">3</div>Cek hasilnya, lalu klik <strong>Jalankan Migrasi</strong> untuk menyimpan ke Supabase</div>
+  <div class="step"><div class="step-num">4</div>User yang sudah ada di Supabase di-skip (tidak ditimpa)</div>
+
+  <div class="schema-box">
+-- Buat tabel ini di Supabase SQL Editor jika belum ada:<br>
+CREATE TABLE IF NOT EXISTS public.users (<br>
+&nbsp;&nbsp;id&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;text PRIMARY KEY,&nbsp;&nbsp;&nbsp;&nbsp;-- Firebase UID<br>
+&nbsp;&nbsp;email&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;text,<br>
+&nbsp;&nbsp;name&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;text,<br>
+&nbsp;&nbsp;role&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;text DEFAULT 'user',<br>
+&nbsp;&nbsp;"isAdmin"&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;boolean DEFAULT false,<br>
+&nbsp;&nbsp;"lastScore"&nbsp;&nbsp;&nbsp;integer DEFAULT 0,<br>
+&nbsp;&nbsp;"totalScore"&nbsp;&nbsp;integer DEFAULT 0,<br>
+&nbsp;&nbsp;level&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;integer DEFAULT 1,<br>
+&nbsp;&nbsp;achievements&nbsp;&nbsp;integer DEFAULT 0,<br>
+&nbsp;&nbsp;"avatarUrl"&nbsp;&nbsp;&nbsp;text DEFAULT '',<br>
+&nbsp;&nbsp;"lastLogin"&nbsp;&nbsp;&nbsp;text DEFAULT '',<br>
+&nbsp;&nbsp;migrated_from text DEFAULT 'firebase',<br>
+&nbsp;&nbsp;created_at&nbsp;&nbsp;&nbsp;&nbsp;timestamptz DEFAULT now()<br>
+);<br><br>
+-- Disable RLS sementara saat migrasi (aktifkan kembali setelah selesai):<br>
+ALTER TABLE public.users DISABLE ROW LEVEL SECURITY;
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="card">
+  <h2>Status</h2>
+  <div class="stat-row">
+    <div class="stat-box"><div class="val" id="stat-firestore">—</div><div class="lbl">Firestore Users</div></div>
+    <div class="stat-box"><div class="val" id="stat-migrated">—</div><div class="lbl">Berhasil Migrasi</div></div>
+    <div class="stat-box"><div class="val" id="stat-skipped">—</div><div class="lbl">Di-skip (sudah ada)</div></div>
+    <div class="stat-box"><div class="val" id="stat-failed">—</div><div class="lbl">Gagal</div></div>
+  </div>
+  <div class="progress-bar-wrap" id="progress-wrap">
+    <div class="progress-bar" id="progress-bar"></div>
+  </div>
+</div>
+
+<!-- Actions -->
+<div class="card">
+  <h2>Aksi</h2>
+  <div class="btn-row">
+    <button class="btn btn-secondary" id="btn-preview" onclick="runPreview()">🔍 Preview Firestore Users</button>
+    <button class="btn btn-primary" id="btn-migrate" onclick="runMigration()" disabled>🚀 Jalankan Migrasi</button>
+    <button class="btn btn-secondary" onclick="clearLog()">🗑 Clear Log</button>
+  </div>
+</div>
+
+<!-- Log -->
+<div class="card">
+  <h2>Log</h2>
+  <div id="log">Siap. Klik Preview untuk memulai...\n</div>
+</div>
+
+<script type="module">
+// ── Config ──────────────────────────────────────────────────────────────────
+const SUPABASE_URL      = 'https://mttyclfloccfcesxtzxt.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10dHljbGZsb2NjZmNlc3h0enh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODIwMjksImV4cCI6MjA5NTQ1ODAyOX0.chRKDBH6zhMSQJoS_6t944mXP8GPv7v0NPPXBm_6XQE';
+
+const FIREBASE_CONFIG = {
+  apiKey:            'AIzaSyDfT6lELIKRXzh7JQD3FZLXlz28HdOv-Ek',
+  authDomain:        'pas-x-7f799.firebaseapp.com',
+  projectId:         'pas-x-7f799',
+  storageBucket:     'pas-x-7f799.firebasestorage.app',
+  messagingSenderId: '470267358214',
+  appId:             '1:470267358214:web:86428d776fb7aeb778a787',
+};
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let _firebase = null;
+async function getFirebase() {
+  if (_firebase) return _firebase;
+  const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+  const { getFirestore, collection, getDocs } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+  const app = getApps().length === 0 ? initializeApp(FIREBASE_CONFIG) : getApps()[0];
+  _firebase = { db: getFirestore(app), collection, getDocs };
+  return _firebase;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function log(msg, type = 'inf') {
+  const el = document.getElementById('log');
+  el.innerHTML += `<span class="${type}">${msg}</span>\n`;
+  el.scrollTop = el.scrollHeight;
+}
+function clearLog() { document.getElementById('log').innerHTML = ''; }
+
+function setStat(id, val) { document.getElementById(id).textContent = val; }
+
+function setProgress(done, total) {
+  const wrap = document.getElementById('progress-wrap');
+  const bar  = document.getElementById('progress-bar');
+  wrap.style.display = 'block';
+  bar.style.width = total > 0 ? `${Math.round((done / total) * 100)}%` : '0%';
+}
+
+function formatFirestoreUser(docSnap) {
+  const d = docSnap.data();
+
+  let lastLogin = '';
+  if (d.lastLoginAt?.toDate) {
+    lastLogin = d.lastLoginAt.toDate().toISOString();
+  } else if (d.lastLoginDate) {
+    lastLogin = String(d.lastLoginDate).slice(0, 10);
+  }
+
+  return {
+    id:            docSnap.id,                                          // Firebase UID
+    email:         d.email         ?? '',
+    name:          d.name          ?? d.displayName ?? d.email?.split('@')[0] ?? 'User',
+    role:          d.isAdmin === true ? 'admin' : (d.role ?? 'user'),
+    isAdmin:       d.isAdmin === true || d.role === 'admin',
+    lastScore:     d.lastScore     ?? d.score ?? 0,
+    totalScore:    d.totalScore    ?? d.lastScore ?? 0,
+    level:         d.level         ?? d.quizLevel ?? 1,
+    achievements:  d.achievements  ?? d.totalAchievements ?? 0,
+    avatarUrl:     d.avatarUrl     ?? '',
+    lastLogin,
+    migrated_from: 'firebase',
+    created_at:    new Date().toISOString(),
+  };
+}
+
+// ── Preview ───────────────────────────────────────────────────────────────────
+let previewedUsers = [];
+
+window.runPreview = async function() {
+  clearLog();
+  document.getElementById('btn-preview').disabled = true;
+  document.getElementById('btn-migrate').disabled = true;
+  setStat('stat-firestore', '…');
+
+  log('🔍 Mengambil data dari Firestore...', 'inf');
+
+  try {
+    const { db, collection, getDocs } = await getFirebase();
+    const snapshot = await getDocs(collection(db, 'users'));
+
+    previewedUsers = snapshot.docs.map(formatFirestoreUser);
+    setStat('stat-firestore', previewedUsers.length);
+
+    if (previewedUsers.length === 0) {
+      log('⚠️ Tidak ada user di Firestore collection "users".', 'warn');
+      log('   Pastikan nama collection benar dan kamu sudah login ke Firebase.', 'warn');
+    } else {
+      log(`✅ Ditemukan ${previewedUsers.length} user di Firestore:\n`, 'ok');
+      previewedUsers.forEach((u, i) => {
+        const role = u.isAdmin ? '👑 admin' : '👤 user';
+        log(`   ${i + 1}. ${u.name} &lt;${u.email}&gt; — Score: ${u.lastScore} — ${role}`, 'inf');
+      });
+      log('\nCek data di atas, lalu klik "Jalankan Migrasi" jika sudah benar.', 'warn');
+      document.getElementById('btn-migrate').disabled = false;
+    }
+  } catch (e) {
+    log(`❌ Error membaca Firestore: ${e.message}`, 'err');
+    if (e.message.includes('permission') || e.message.includes('Missing or insufficient')) {
+      log('   → Firestore Security Rules memblokir akses. Buka Firebase Console → Firestore → Rules,', 'err');
+      log('     ubah sementara ke: allow read, write: if true;', 'err');
+    }
+    console.error(e);
+  }
+
+  document.getElementById('btn-preview').disabled = false;
+};
+
+// ── Migration ─────────────────────────────────────────────────────────────────
+window.runMigration = async function() {
+  if (previewedUsers.length === 0) {
+    log('⚠️ Jalankan Preview dulu sebelum migrasi.', 'warn');
+    return;
+  }
+
+  document.getElementById('btn-migrate').disabled = true;
+  document.getElementById('btn-preview').disabled = true;
+
+  let migrated = 0, skipped = 0, failed = 0;
+  const total = previewedUsers.length;
+
+  setStat('stat-migrated', 0);
+  setStat('stat-skipped', 0);
+  setStat('stat-failed', 0);
+  setProgress(0, total);
+
+  log(`\n🚀 Memulai migrasi ${total} user ke Supabase...\n`, 'inf');
+
+  for (let i = 0; i < previewedUsers.length; i++) {
+    const user = previewedUsers[i];
+
+    try {
+      // Check if already exists
+      const { data: existing } = await sb
+        .from('users')
+        .select('id')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (existing) {
+        log(`   ⏭️  Skip: ${user.name} (sudah ada di Supabase)`, 'warn');
+        skipped++;
+      } else {
+        const { error } = await sb.from('users').insert({
+          id:            user.id,
+          email:         user.email,
+          name:          user.name,
+          role:          user.role,
+          isAdmin:       user.isAdmin,
+          lastScore:     user.lastScore,
+          totalScore:    user.totalScore,
+          level:         user.level,
+          achievements:  user.achievements,
+          avatarUrl:     user.avatarUrl,
+          lastLogin:     user.lastLogin,
+          migrated_from: user.migrated_from,
+          created_at:    user.created_at,
+        });
+
+        if (error) throw error;
+        log(`   ✅ ${user.name} &lt;${user.email}&gt;`, 'ok');
+        migrated++;
+      }
+    } catch (e) {
+      log(`   ❌ Gagal: ${user.name} — ${e.message}`, 'err');
+      failed++;
+    }
+
+    setStat('stat-migrated', migrated);
+    setStat('stat-skipped', skipped);
+    setStat('stat-failed', failed);
+    setProgress(i + 1, total);
+  }
+
+  log('\n─────────────────────────────────────', 'inf');
+  log(`✅ Migrasi selesai!`, 'ok');
+  log(`   Berhasil  : ${migrated}`, 'ok');
+  log(`   Di-skip   : ${skipped}`, 'warn');
+  log(`   Gagal     : ${failed}`, failed > 0 ? 'err' : 'inf');
+
+  if (failed > 0) {
+    log('\n⚠️  Ada yang gagal. Kemungkinan penyebab:', 'warn');
+    log('   • Kolom di tabel Supabase tidak cocok dengan schema di atas', 'warn');
+    log('   • RLS masih aktif — jalankan: ALTER TABLE users DISABLE ROW LEVEL SECURITY;', 'warn');
+  }
+
+  if (migrated > 0) {
+    log('\n🎉 Langkah selanjutnya:', 'ok');
+    log('   1. Aktifkan kembali RLS: ALTER TABLE users ENABLE ROW LEVEL SECURITY;', 'ok');
+    log('   2. Tambahkan RLS policy untuk user bisa baca data sendiri', 'ok');
+    log('   3. Hapus Firebase dari Flutter (pubspec.yaml)', 'ok');
+  }
+
+  document.getElementById('btn-preview').disabled = false;
+  document.getElementById('btn-migrate').disabled = false;
+};
+</script>
+</body>
+</html>

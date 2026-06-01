@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <h1>Test Supabase</h1>
+    <p id="status">Loading...</p>
+    <script>
+        const supabase = window.supabase.createClient(
+            'https://mttyclfloccfcesxtzxt.supabase.co',
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10dHljbGZsb2NjZmNlc3h0enh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODIwMjksImV4cCI6MjA5NTQ1ODAyOX0.chRKDBH6zhMSQJoS_6t944mXP8GPv7v0NPPXBm_6XQE'
+        );
+        
+        async function test() {
+            const { data, error } = await supabase.from('packages').select('*');
+            if (error) {
+                document.getElementById('status').innerHTML = 'Error: ' + error.message;
+            } else {
+                document.getElementById('status').innerHTML = 'Success! Found ' + data.length + ' packages';
+            }
+        }
+        test();
+    </script>
+</body>
+</html>

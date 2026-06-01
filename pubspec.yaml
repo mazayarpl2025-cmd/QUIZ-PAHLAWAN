@@ -1,0 +1,57 @@
+# pubspec.yaml
+name: flutter_application_1
+description: "A new Flutter project."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  get: ^4.6.6
+  google_fonts: ^8.1.0
+  cupertino_icons: ^1.0.8
+  google_sign_in: ^6.2.1
+  shared_preferences: ^2.5.5
+  supabase: ^2.0.0
+  image_picker: ^1.1.2
+  flutter_facebook_auth: ^7.1.1
+  firebase_core: ^4.9.0
+  firebase_auth: ^6.5.1
+  get_storage: ^2.1.1  # ← TAMBAHKAN INI
+  url_launcher: ^6.3.1
+  supabase_flutter: ^2.12.4
+  crypto: ^3.0.3
+  cached_network_image: ^3.4.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  firebase_auth_platform_interface: ^9.0.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
+    - assets/logo.lightmode.png
+    - assets/logo.darkmode.png
+    - assets/image1.png
+    - assets/profile.png
+    - assets/hamidrusdi.png
+    - assets/khmasjur.png
+    - assets/abdulmananwijaya.png
+    - assets/abdulgani.png
+    - assets/monumen1.png
+    - assets/monumenhamidrusdi.png
+    - assets/tugu.png
+    - assets/monumen3.png
+    - assets/MONUMEN45.png
+    - assets/Group 109.png
+    - assets/makampahlawan.png
+    - assets/museum.png
+    - assets/logo splashscreen.png
