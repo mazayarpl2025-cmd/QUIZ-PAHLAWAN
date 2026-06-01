@@ -40,7 +40,7 @@
     <span id="toast-message">Data berhasil dimuat</span>
 </div>
 
-<!-- SIDEBAR - UNIFIED VERSION -->
+<!-- SIDEBAR -->
 <aside class="w-[260px] h-full fixed left-0 top-0 sidebar-gradient flex flex-col z-50 shadow-xl">
     <div class="px-5 py-6 border-b border-white/10">
         <div class="flex justify-center mb-3">
@@ -52,35 +52,19 @@
     </div>
     <nav class="flex-1 px-3 py-4">
         <div class="text-[10px] font-bold text-white/30 uppercase px-3 py-2">Menu Utama</div>
-        
-        <!-- Kelola Quiz -->
-        <a href="dashboard.html" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm transition-all">
-            <span class="material-symbols-outlined text-xl">quiz</span>
-            <span>Kelola Quiz</span>
+        <a href="dashboard.html" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm">
+            <span class="material-symbols-outlined text-xl">quiz</span><span>Kelola Quiz</span>
         </a>
-        
-        <!-- Kelola Paket -->
-        <a href="packages.html" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm transition-all">
-            <span class="material-symbols-outlined text-xl">inventory_2</span>
-            <span>Kelola Paket</span>
+        <a href="dashboard.html?tab=students" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm">
+            <span class="material-symbols-outlined text-xl">group</span><span>Kelola Siswa</span>
         </a>
-        
-        <!-- Kelola User -->
-        <a href="users.html" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm transition-all">
-            <span class="material-symbols-outlined text-xl">group</span>
-            <span>Kelola User</span>
-        </a>
-        
-        <!-- Analytics -->
-        <a href="analytics.html" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/70 hover:bg-white/10 text-sm transition-all">
-            <span class="material-symbols-outlined text-xl">analytics</span>
-            <span>Analytics</span>
+        <a href="#" class="nav-item active flex items-center gap-3 px-3 py-2.5 rounded-xl text-white text-sm">
+            <span class="material-symbols-outlined text-xl">analytics</span><span>Analytics</span>
         </a>
     </nav>
     <div class="p-4 border-t border-white/15">
-        <button id="logout-btn" class="flex items-center gap-3 w-full px-3 py-2.5 text-white/50 hover:bg-red-900/30 rounded-xl text-sm transition-all">
-            <span class="material-symbols-outlined text-xl">logout</span>
-            <span>Keluar</span>
+        <button id="logout-btn" class="flex items-center gap-3 w-full px-3 py-2.5 text-white/50 hover:bg-red-900/30 rounded-xl text-sm">
+            <span class="material-symbols-outlined text-xl">logout</span><span>Keluar</span>
         </button>
     </div>
 </aside>
@@ -253,31 +237,13 @@ function showToastMessage(msg, isError = false) {
 
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
-import { getFirestore, collection, getDocs, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
-import { firebaseConfig } from './config.js';
+// ✅ Firebase removed — users now loaded from Supabase
 
-// Supabase config (sama seperti sebelumnya)
 const SUPABASE_URL = 'https://mttyclfloccfcesxtzxt.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10dHljbGZsb2NjZmNlc3h0enh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODIwMjksImV4cCI6MjA5NTQ1ODAyOX0.chRKDBH6zhMSQJoS_6t944mXP8GPv7v0NPPXBm_6XQE';
 const ADMIN_EMAILS = ['mazayaannabidah@gmail.com', 'mazayarpl2025@gmail.com'];
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-// ... sisanya sama seperti sebelumnya
-// ============ FIREBASE CONFIG (GANTI DENGAN MILIK ANDA) ============
-const firebaseConfig = {
-  apiKey: "AIzaSyDfT6lELIKRXzh7JQD3FZLXlz28HdOv-Ek",
-  authDomain: "pas-x-7f799.firebaseapp.com",
-  projectId: "pas-x-7f799",
-  storageBucket: "pas-x-7f799.firebasestorage.app",
-  messagingSenderId: "470267358214",
-  appId: "1:470267358214:web:86428d776fb7aeb778a787",
-  measurementId: "G-KBV07WTMCV"
-};
-
-const firebaseApp = initializeApp(firebaseConfig);
-const firestore = getFirestore(firebaseApp);
 
 // ============ AUTH GUARD ============
 (async () => {
@@ -330,26 +296,25 @@ async function loadQuizzesFromSupabase() {
 }
 
 async function loadUsersFromFirestore() {
+    // ✅ Migrated from Firebase → Supabase
     try {
-        const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, orderBy('name', 'asc'));
-        const snapshot = await getDocs(q);
-        allUsers = [];
-        snapshot.forEach(doc => {
-            const data = doc.data();
-            allUsers.push({
-                id: doc.id,
-                name: data.name || data.displayName || '-',
-                email: data.email || '-',
-                total_score: data.total_score ?? data.totalScore ?? 0,
-                total_levels: data.total_levels ?? data.totalLevels ?? 1,
-                role: data.role === 'admin' ? 'admin' : (data.isAdmin === true ? 'admin' : 'user'),
-            });
-        });
-        console.log(`✅ Loaded ${allUsers.length} users from Firebase Firestore`);
+        const { data, error } = await supabase
+            .from('users')
+            .select('id, name, email, lastScore, level, isAdmin, role')
+            .order('name', { ascending: true });
+        if (error) throw error;
+        allUsers = (data || []).map(u => ({
+            id:           u.id,
+            name:         u.name || u.email?.split('@')[0] || '-',
+            email:        u.email || '-',
+            total_score:  u.lastScore ?? 0,
+            total_levels: u.level ?? 1,
+            role:         u.isAdmin === true || u.role === 'admin' ? 'admin' : 'user',
+        }));
+        console.log(`✅ Loaded ${allUsers.length} users from Supabase`);
     } catch (e) {
-        console.error('Firestore error:', e);
-        showToastMessage('Gagal memuat user dari Firebase: ' + e.message, true);
+        console.error('Supabase error:', e);
+        showToastMessage('Gagal memuat user: ' + e.message, true);
         allUsers = [];
     }
 }

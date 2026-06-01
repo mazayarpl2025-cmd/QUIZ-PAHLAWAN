@@ -1,33 +1,105 @@
-import 'package:flutter/foundation.dart';
-import 'achievement_model.dart';
+import 'dart:math' as math;
+import 'dart:ui';
 
-// ---------------------------------------------------------------------------
-// Player level formula: XP needed = level * level * 50
-// Level 1  →    50 XP    (very easy)
-// Level 5  →  1250 XP
-// Level 10 →  5000 XP
-// Level 20 → 20000 XP
-// ---------------------------------------------------------------------------
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'achievement_model.dart';
+import 'notification_service.dart';
 
 class AchievementService {
   AchievementService._();
+  
+  static final supabase = Supabase.instance.client;
 
   // ── State ─────────────────────────────────────────────────────────────────
-
   static final ValueNotifier<int> totalXP = ValueNotifier(0);
   static final ValueNotifier<int> playerLevel = ValueNotifier(1);
   static final ValueNotifier<List<Achievement>> achievements =
       ValueNotifier(_buildAchievements());
+  
+  // Track total levels completed across all quizzes
+  static int _totalLevelsCompleted = 0;
+  static Set<String> _completedPackages = {};
+
+  // ── LOAD FROM SUPABASE (tabel users) ─────────────────────────────────────
+  static Future<void> loadFromSupabase() async {
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) {
+        print('⚠️ No user logged in, achievement not loaded');
+        return;
+      }
+      
+      print('🔄 Loading achievement data for user: ${user.id}');
+      
+      final response = await supabase
+          .from('users')
+          .select('total_xp, player_level, total_levels_completed, unlocked_achievements')
+          .eq('id', user.id)
+          .maybeSingle();
+      
+      if (response != null) {
+        totalXP.value = response['total_xp'] ?? 0;
+        playerLevel.value = response['player_level'] ?? 1;
+        _totalLevelsCompleted = response['total_levels_completed'] ?? 0;
+        
+        final unlockedIds = List<String>.from(response['unlocked_achievements'] ?? []);
+        
+        final currentAchievements = List<Achievement>.from(achievements.value);
+        for (int i = 0; i < currentAchievements.length; i++) {
+          if (unlockedIds.contains(currentAchievements[i].id)) {
+            currentAchievements[i] = currentAchievements[i].copyWith(
+              isUnlocked: true,
+              unlockedAt: DateTime.now(),
+            );
+          }
+        }
+        achievements.value = currentAchievements;
+        
+        print('✅ Achievement loaded: XP=${totalXP.value}, Level=${playerLevel.value}, Unlocked=${unlockedIds.length}');
+      } else {
+        await _saveToSupabase();
+        print('✅ New achievement record created');
+      }
+      
+      _recalculateLevel();
+      
+    } catch (e) {
+      print('❌ Error loading achievement: $e');
+    }
+  }
+  
+  // ── SAVE TO SUPABASE ───────────────────────────────────────────────────────
+  static Future<void> _saveToSupabase() async {
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) return;
+      
+      final unlockedIds = achievements.value
+          .where((a) => a.isUnlocked)
+          .map((a) => a.id)
+          .toList();
+      
+      await supabase.from('users').update({
+        'total_xp': totalXP.value,
+        'player_level': playerLevel.value,
+        'total_levels_completed': _totalLevelsCompleted,
+        'unlocked_achievements': unlockedIds,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', user.id);
+      
+      print('💾 Achievement saved to Supabase');
+    } catch (e) {
+      print('❌ Error saving achievement: $e');
+    }
+  }
 
   // ── XP & level helpers ────────────────────────────────────────────────────
-
-  /// XP needed to reach [level] from scratch.
   static int xpForLevel(int level) => level * level * 50;
-
-  /// XP needed just for the current level bracket.
   static int xpRequiredForCurrentLevel() => xpForLevel(playerLevel.value);
-
-  /// XP into the current level bracket (0 … xpRequiredForCurrentLevel).
+  
   static int xpInCurrentLevel() {
     int accumulated = 0;
     for (int l = 1; l < playerLevel.value; l++) {
@@ -43,71 +115,71 @@ class AchievementService {
   }
 
   // ── Main entry point ─────────────────────────────────────────────────────
-
-  /// Call this after any quiz level is completed.
-  ///
-  /// [quizId]          — unique identifier for the quiz/package
-  /// [quizTitle]       — display name (for package achievement lookup)
-  /// [levelCompleted]  — which level was just finished (1-based)
-  /// [score]           — score earned on this level
-  /// [totalLevelsInPackage] — how many levels the package has in total
-  /// [completedLevelsInPackage] — set of level numbers completed in this package
-  static List<Achievement> onLevelComplete({
+  static Future<void> onLevelComplete({
     required String quizId,
     required String quizTitle,
     required int levelCompleted,
     required int score,
     required int totalLevelsInPackage,
     required Set<int> completedLevelsInPackage,
-  }) {
-    // 1. Award base XP for completing a level
+  }) async {
     final int baseXP = 100 + (levelCompleted * 25);
-    _addXP(baseXP);
-
-    // 2. Figure out total levels ever completed across all quizzes
-    //    (caller should pass the running total — see note below)
-    final int totalLevelsCompleted = completedLevelsInPackage.length;
-    // NOTE: in a real app you'd track this globally; here we use the param
-    // as a stand-in. Replace with your QuizProgressService aggregate.
-
-    // 3. Check if the whole package is done
-    final bool packageComplete =
-        completedLevelsInPackage.length >= totalLevelsInPackage;
-
-    return _evaluateAchievements(
-      totalLevelsCompleted: totalLevelsCompleted,
-      completedPackageId: packageComplete ? quizId : null,
+    await _addXP(baseXP);
+    
+    print('🎯 Achievement: Level $levelCompleted completed! +$baseXP XP');
+    
+    _totalLevelsCompleted++;
+    
+    final bool packageComplete = completedLevelsInPackage.length >= totalLevelsInPackage;
+    String? completedPackageId;
+    if (packageComplete) {
+      completedPackageId = quizId;
+      _completedPackages.add(quizId);
+      print('🎯 Achievement: Package "$quizTitle" completed!');
+    }
+    
+    await _evaluateAchievements(
+      totalLevelsCompleted: _totalLevelsCompleted,
+      completedPackageId: completedPackageId,
+      leveledUpTo: playerLevel.value,
     );
   }
 
-  // ── Internal helpers ──────────────────────────────────────────────────────
-
-  static void _addXP(int amount) {
+  static Future<void> _addXP(int amount) async {
     totalXP.value += amount;
-    _recalculateLevel();
+    await _recalculateLevel();
+    await _saveToSupabase();
   }
 
-  static void _recalculateLevel() {
-    int level = 1;
+  static Future<void> _recalculateLevel() async {
+    int newLevel = 1;
     int accumulated = 0;
     while (true) {
-      accumulated += xpForLevel(level);
+      accumulated += xpForLevel(newLevel);
       if (totalXP.value < accumulated) break;
-      level++;
+      newLevel++;
     }
-    if (playerLevel.value != level) {
-      playerLevel.value = level;
-      _evaluateAchievements(leveledUpTo: level);
+    
+    if (playerLevel.value != newLevel) {
+      final oldLevel = playerLevel.value;
+      playerLevel.value = newLevel;
+      print('🎯 Achievement: Level UP! $oldLevel → $newLevel');
+      
+      NotificationService.showSuccess(
+        '🎉 Selamat! Level Anda naik ke $newLevel!',
+        duration: const Duration(seconds: 3),
+      );
+      
+      await _evaluateAchievements(leveledUpTo: newLevel);
+      await _saveToSupabase();
     }
   }
 
-  /// Checks every locked achievement and unlocks any that now qualify.
-  /// Returns the newly unlocked ones so callers can show a toast/dialog.
-  static List<Achievement> _evaluateAchievements({
+  static Future<void> _evaluateAchievements({
     int? totalLevelsCompleted,
     String? completedPackageId,
     int? leveledUpTo,
-  }) {
+  }) async {
     final current = List<Achievement>.from(achievements.value);
     final List<Achievement> newlyUnlocked = [];
 
@@ -123,6 +195,7 @@ class AchievementService {
               a.requiredTotalLevels != null &&
               totalLevelsCompleted >= a.requiredTotalLevels!) {
             unlock = true;
+            print('🎯 Achievement UNLOCKED: ${a.title} (${totalLevelsCompleted}/${a.requiredTotalLevels} levels)');
           }
           break;
 
@@ -130,6 +203,7 @@ class AchievementService {
           if (completedPackageId != null &&
               a.requiredPackageId == completedPackageId) {
             unlock = true;
+            print('🎯 Achievement UNLOCKED: ${a.title} (Package completed)');
           }
           break;
 
@@ -138,6 +212,7 @@ class AchievementService {
               a.requiredPlayerLevel != null &&
               leveledUpTo >= a.requiredPlayerLevel!) {
             unlock = true;
+            print('🎯 Achievement UNLOCKED: ${a.title} (Level $leveledUpTo reached)');
           }
           break;
       }
@@ -149,21 +224,89 @@ class AchievementService {
         );
         current[i] = unlocked;
         newlyUnlocked.add(unlocked);
-        _addXP(a.xpReward); // bonus XP for unlocking
+        
+        await _addXP(a.xpReward);
+        print('🎯 Achievement: +${a.xpReward} XP bonus for "${a.title}"');
+        
+        _showAchievementNotification(unlocked);
       }
     }
 
     if (newlyUnlocked.isNotEmpty) {
       achievements.value = current;
+      await _saveToSupabase();
     }
-
-    return newlyUnlocked;
   }
-
+  
+  static void _showAchievementNotification(Achievement achievement) {
+    Get.dialog(
+      AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.emoji_events, color: Colors.amber, size: 28),
+            const SizedBox(width: 10),
+            const Text(
+              'Achievement Unlocked!',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              achievement.title,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              achievement.description,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey[600]),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.green.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '+${achievement.xpReward} XP',
+                style: const TextStyle(
+                  color: Colors.green,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('Awesome!'),
+          ),
+        ],
+      ),
+      barrierDismissible: true,
+    );
+  }
+  
+  // ── RESET PROGRESS ────────────────────────────────────────────────────────
+  static Future<void> resetProgress() async {
+    totalXP.value = 0;
+    playerLevel.value = 1;
+    _totalLevelsCompleted = 0;
+    _completedPackages.clear();
+    achievements.value = _buildAchievements();
+    await _saveToSupabase();
+    print('🎯 Achievement progress reset');
+  }
+  
   // ── Achievement definitions ───────────────────────────────────────────────
-
   static List<Achievement> _buildAchievements() => [
-        // ── Level Clear ───────────────────────────────────────────────────
         Achievement(
           id: 'lc_first',
           title: 'Pemula Sejati',
@@ -204,17 +347,13 @@ class AchievementService {
           xpReward: 500,
           requiredTotalLevels: 50,
         ),
-
-        // ── Package Master ────────────────────────────────────────────────
-        // Add one per quiz package in your app.
-        // The `requiredPackageId` must match the quizId passed to onLevelComplete().
         Achievement(
           id: 'pkg_pahlawan_malang',
           title: 'Pahlawan Malang',
           description: 'Tamat semua level paket Pahlawan Malang',
           type: AchievementType.packageMaster,
           xpReward: 300,
-          requiredPackageId: 'pahlawan_malang',
+          requiredPackageId: 'pkg_pahlawan',
         ),
         Achievement(
           id: 'pkg_monumen_malang',
@@ -222,19 +361,8 @@ class AchievementService {
           description: 'Tamat semua level paket Monumen Malang',
           type: AchievementType.packageMaster,
           xpReward: 300,
-          requiredPackageId: 'monumen_malang',
+          requiredPackageId: 'pkg_monumen',
         ),
-        Achievement(
-          id: 'pkg_kuliner_malang',
-          title: 'Pencinta Kuliner',
-          description: 'Tamat semua level paket Kuliner Malang',
-          type: AchievementType.packageMaster,
-          xpReward: 300,
-          requiredPackageId: 'kuliner_malang',
-        ),
-        // ← tambahkan paket lainnya di sini dengan pola yang sama
-
-        // ── Level Up ──────────────────────────────────────────────────────
         Achievement(
           id: 'lvl_2',
           title: 'Naik Kelas',
@@ -270,7 +398,7 @@ class AchievementService {
         Achievement(
           id: 'lvl_20',
           title: 'Master Malang',
-          description: 'Capai Level 20 — semua paket harus ditamat!',
+          description: 'Capai Level 20',
           type: AchievementType.levelUp,
           xpReward: 2000,
           requiredPlayerLevel: 20,

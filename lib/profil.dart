@@ -40,7 +40,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
 Future<void> _openAdminDashboard() async {
   // Sesuaikan port dengan yang tampil di terminal Firebase Emulator
-  final uri = Uri.parse('http://127.0.0.1:5002');
+  final uri = Uri.parse('http://127.0.0.1:5000');
   final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
   if (!opened && mounted) {
     NotificationService.showError(

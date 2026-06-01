@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'services/achievement_model.dart';
-import 'services/achievement_service.dart';
+import 'achievement_model.dart';
+import 'achievement_service.dart';
 
 class AchievementPage extends StatelessWidget {
   const AchievementPage({super.key});

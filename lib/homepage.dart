@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/services/achievement_service.dart';
 import 'package:get/get.dart';
 import 'profil.dart';
 import 'leaderboard.dart';
-import 'achievement_page.dart';
+import 'services/achievement_page.dart';
 import 'setting.dart';
 import 'score_service.dart';
 import 'package_detail_page.dart';
@@ -37,6 +38,7 @@ class _HomePageState extends State<HomePage> {
     HomepageQuizService.loadPackages();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ScoreService.loadUserScore();
+      AchievementService.loadFromSupabase();
       ScoreService.loadAllUsers();
       HomepageQuizService.loadPackages();
     });
@@ -96,38 +98,48 @@ class _HomePageState extends State<HomePage> {
               _buildHeader(),
               const SizedBox(height: 16),
               _buildSearchBar(),
-              const SizedBox(height: 20),
-              _buildSectionTitle(),
               const SizedBox(height: 12),
               Expanded(
                 child: ValueListenableBuilder<List<HomepageQuizPackage>>(
                   valueListenable: HomepageQuizService.packages,
                   builder: (context, packageList, _) {
                     if (packageList.isEmpty) {
-                      return Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const CircularProgressIndicator(),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Memuat paket...',
-                              style: TextStyle(
-                                  color: Colors.grey[500], fontSize: 13),
+                      return ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        children: [
+                          _buildSectionTitle(),
+                          const SizedBox(height: 12),
+                          Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const SizedBox(height: 32),
+                                const CircularProgressIndicator(),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Memuat paket...',
+                                  style: TextStyle(
+                                      color: Colors.grey[500], fontSize: 13),
+                                ),
+                                const SizedBox(height: 8),
+                                TextButton(
+                                  onPressed: () =>
+                                      HomepageQuizService.loadPackages(),
+                                  child: const Text('Coba Lagi'),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 8),
-                            TextButton(
-                              onPressed: () =>
-                                  HomepageQuizService.loadPackages(),
-                              child: const Text('Coba Lagi'),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       );
                     }
                     return ListView(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      children: _buildPackageCards(packageList),
+                      children: [
+                        _buildSectionTitle(),
+                        const SizedBox(height: 12),
+                        ..._buildPackageCards(packageList),
+                      ],
                     );
                   },
                 ),

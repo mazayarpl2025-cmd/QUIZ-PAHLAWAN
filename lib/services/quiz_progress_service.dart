@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -51,7 +52,7 @@ class QuizProgressService {
 
   static SupabaseClient get _sb => Supabase.instance.client;
   // Uses Firebase UID stored in Supabase users table
-  static String? get _uid => _sb.auth.currentUser?.id;
+  static String? get _uid => FirebaseAuth.instance.currentUser?.uid;
 
   static int getRequiredCompletionsForLevel(int currentLevel) {
     return currentLevel;
@@ -285,7 +286,7 @@ class QuizProgressService {
         .toList();
   }
 
-  static Future<void> saveProgressToFirestore() async {}
+  static Future<void> saveProgressToFirestore() async { await saveProgressToSupabase(); }
 
-  static Future<void> loadProgressFromSupabase() async {}
+  static Future<void> loadProgressFromSupabase() async { await loadProgressFromFirestore(); }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_application_1/ThemeData.dart';
+import 'package:flutter_application_1/services/achievement_service.dart';
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login.dart';
@@ -15,7 +16,7 @@ import 'services/theme_store_service.dart';
 import 'services/homepage_quiz_service.dart';
 import 'services/supabase_service.dart';
 import 'models/theme_model.dart';
-import 'achievement_page.dart';
+import 'services/achievement_page.dart';
 import 'leaderboard.dart';
 import 'profil.dart';
 import 'riwayat.dart';
@@ -59,6 +60,8 @@ void main() async {
   await HomepageQuizService.loadPackages();
   score_service.ScoreService.listenToLeaderboard();
   await score_service.ScoreService.loadAllUsers();
+  // Setelah login sukses, panggil
+await AchievementService.loadFromSupabase();
 
   runApp(const MyApp());
 }
@@ -175,3 +178,5 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 }
+
+

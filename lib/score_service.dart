@@ -1,5 +1,5 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/notification_service.dart';
@@ -9,18 +9,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ScoreService {
   static const int pointsPerCorrectAnswer = 100;
+  static final supabase = Supabase.instance.client;
+
+  // App uses Firebase Auth
+  static String? get _uid => FirebaseAuth.instance.currentUser?.uid;
 
   static final ValueNotifier<int> score = ValueNotifier<int>(0);
   static final ValueNotifier<List<Map<String, dynamic>>> leaderboardUsers =
       ValueNotifier<List<Map<String, dynamic>>>([]);
 
-  static RealtimeChannel? _leaderboardChannel;
-
-  // Firebase Auth for identity, Supabase for data
-  static SupabaseClient get _sb => Supabase.instance.client;
-  static String? get _uid => Supabase.instance.client.auth.currentUser?.id;
-
-  // ─── Points (local only) ──────────────────────────────────────────────────
+  static StreamSubscription? _leaderboardSubscription;
 
   static void addPoints(int points) {
     if (points == 0) return;
@@ -31,69 +29,75 @@ class ScoreService {
     score.value = 0;
   }
 
-  // ─── Rank ─────────────────────────────────────────────────────────────────
-
   static int get currentUserRank {
-    final uid = _uid ?? '';
-    final index = leaderboardUsers.value.indexWhere((p) => p['uid'] == uid);
+    final userId = _uid ?? '';
+    final index = leaderboardUsers.value.indexWhere((p) => p['id'] == userId);
     if (index == -1) return leaderboardUsers.value.length;
     return index + 1;
   }
 
-  // ─── Load leaderboard (one-time) ─────────────────────────────────────────
-
+  // ============ LOAD ALL USERS FROM SUPABASE ============
   static Future<void> loadAllUsers() async {
     try {
-      if (_uid == null) {
-        leaderboardUsers.value = [];
-        return;
-      }
-
-      final data = await _sb
+      print('🔄 Loading leaderboard from Supabase...');
+      
+      // Gunakan kolom yang ada di tabel users
+      final response = await supabase
           .from('users')
-          .select('id, name, totalScore, total_levels, total_achievements, avatarUrl, email')
-          .order('totalScore', ascending: false)
+          .select('id, name, email, total_score, total_levels, total_achievements, avatarUrl')
+          .order('total_score', ascending: false)
           .limit(100);
 
-      leaderboardUsers.value = (data as List).map((row) {
+      print('📊 Found ${response.length} users in leaderboard');
+      
+      final users = response.map((userData) {
+        final totalScore = (userData['total_score'] ?? 0) as num;
+        final totalLevels = (userData['total_levels'] ?? 1) as num;
+        final totalAchievements = (userData['total_achievements'] ?? 0) as num;
+        
         return {
-          'uid':          row['id'] ?? '',
-          'name':         row['name'] ?? 'User',
-          'score':        (row['totalScore'] ?? 0) as int,
-          'level':        (row['total_levels'] ?? 1) as int,
-          'achievements': (row['total_achievements'] ?? 0) as int,
-          'avatarUrl':    row['avatarUrl'] ?? '',
-          'email':        row['email'] ?? '',
+          'id': userData['id'],
+          'name': userData['name'] ?? 'User',
+          'score': totalScore.toInt(),
+          'level': totalLevels.toInt(),
+          'achievements': totalAchievements.toInt(),
+          'avatarUrl': userData['avatarUrl'] ?? '',
+          'email': userData['email'] ?? '',
         };
       }).toList();
 
-      debugPrint('✅ Leaderboard loaded: ${leaderboardUsers.value.length} users');
+      leaderboardUsers.value = users;
+      print('✅ Leaderboard loaded: ${users.length} users');
+      
     } catch (e) {
-      debugPrint('❌ Error loading leaderboard: $e');
+      print('❌ Error loading users from Supabase: $e');
       leaderboardUsers.value = [];
     }
   }
 
-  // ─── Live leaderboard via Supabase Realtime ───────────────────────────────
-
+  // ============ LISTEN TO REAL-TIME UPDATES ============
   static void listenToLeaderboard() {
-    _leaderboardChannel?.unsubscribe();
+    _leaderboardSubscription?.cancel();
 
     if (_uid == null) return;
 
-    _leaderboardChannel = _sb
+    _leaderboardSubscription = supabase
         .channel('public:users')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'users',
-          callback: (_) => loadAllUsers(),
+          callback: (payload) {
+            if (kDebugMode) {
+              print('🔄 Leaderboard update detected');
+            }
+            loadAllUsers();
+          },
         )
-        .subscribe();
+        .subscribe() as StreamSubscription<dynamic>?;
   }
 
-  // ─── Sync score to Supabase ───────────────────────────────────────────────
-
+  // ============ UPDATE USER SCORE TO SUPABASE ============
   static Future<void> addPointsAndSync(int points) async {
     if (points == 0) return;
 
@@ -103,37 +107,50 @@ class ScoreService {
     if (uid == null) return;
 
     try {
-      final row = await _sb
+      final quizLevel = QuizProgressService.totalLevels;
+      final quizAchievements = QuizProgressService.totalAchievements;
+      
+      // Cek apakah user sudah ada di tabel
+      final existingUser = await supabase
           .from('users')
-          .select('totalScore')
+          .select('id')
           .eq('id', uid)
           .maybeSingle();
-
-      final currentScore = (row?['totalScore'] ?? 0) as int;
-      final newScore = currentScore + points;
-      final quizLevel = QuizProgressService.totalLevels;
-
-      await _sb.from('users').update({
-        'totalScore':         newScore,
-        'total_levels':       quizLevel,
-        'total_achievements': QuizProgressService.totalAchievements,
-        'updated_at':         DateTime.now().toIso8601String(),
-      }).eq('id', uid);
-
-      score.value = newScore;
+      
+      if (existingUser != null) {
+        // Update user yang sudah ada
+        await supabase.from('users').update({
+          'totalScore': score.value,
+          'total_score': score.value,
+          'total_levels': quizLevel,
+          'total_achievements': quizAchievements,
+          'updated_at': DateTime.now().toIso8601String(),
+        }).eq('id', uid);
+      } else {
+        // Insert user baru
+        await supabase.from('users').insert({
+          'id': uid,
+          'name': ProfileService.userName.value,
+          'email': ProfileService.userEmail.value,
+          'total_score': score.value,
+          'total_levels': quizLevel,
+          'total_achievements': quizAchievements,
+          'avatarUrl': '',
+          'created_at': DateTime.now().toIso8601String(),
+        });
+      }
 
       await ProfileService.addPoints(points);
       await loadAllUsers();
 
-      debugPrint('✅ Score synced: +$points → total $newScore, level $quizLevel');
+      print('✅ Score synced to Supabase: +$points, New total: ${score.value}');
     } catch (e) {
-      debugPrint('❌ Error syncing score: $e');
+      print('Error syncing score to Supabase: $e');
       NotificationService.showError('Failed to save points: $e');
     }
   }
 
-  // ─── Load current user score ──────────────────────────────────────────────
-
+  // ============ LOAD USER SCORE FROM SUPABASE ============
   static Future<void> loadUserScore() async {
     final uid = _uid;
     if (uid == null) {
@@ -141,40 +158,26 @@ class ScoreService {
       return;
     }
 
-    final supabaseUser = Supabase.instance.client.auth.currentUser;
-
     try {
-      final row = await _sb
+      final response = await supabase
           .from('users')
           .select('totalScore')
           .eq('id', uid)
           .maybeSingle();
 
-      if (row != null) {
-        score.value = (row['totalScore'] ?? 0) as int;
-        debugPrint('✅ Loaded score: ${score.value}');
+      if (response != null && response['totalScore'] != null) {
+        final userScore = (response['totalScore'] ?? 0) as num;
+        score.value = userScore.toInt();
+        print('✅ Loaded score: ${score.value}');
       } else {
-        // First login — create row in Supabase using Firebase UID
-        await _sb.from('users').insert({
-          'id':                 uid,
-          'name':               supabaseUser!.userMetadata?['full_name'] ?? supabaseUser.email?.split('@')[0] ?? 'User',
-          'email':              supabaseUser.email ?? '',
-          'totalScore':         0,
-          'total_levels':       1,
-          'total_achievements': 0,
-          'created_at':         DateTime.now().toIso8601String(),
-          'lastLogin':          DateTime.now().toIso8601String(),
-        });
         score.value = 0;
-        debugPrint('✅ New user row created in Supabase for $uid');
+        print('⚠️ No score record found');
       }
     } catch (e) {
-      debugPrint('❌ Error loading score: $e');
+      print('Error loading score from Supabase: $e');
       score.value = 0;
     }
   }
-
-  // ─── Category bonus ───────────────────────────────────────────────────────
 
   static Future<void> checkAndAwardCategoryBonus(String category) async {
     final uid = _uid;
@@ -185,10 +188,10 @@ class ScoreService {
           .where((p) => p.category == category)
           .toList();
 
-      final allLevel2OrHigher = progresses.every((p) => p.level >= 2);
+      bool allLevel2OrHigher = progresses.every((p) => p.level >= 2);
 
       if (allLevel2OrHigher) {
-        final bonusKey = 'category_bonus_${category.toLowerCase()}_$uid';
+        final bonusKey = 'category_bonus_${category.toLowerCase()}_${uid}';
         final prefs = await SharedPreferences.getInstance();
         final alreadyAwarded = prefs.getBool(bonusKey) ?? false;
 
@@ -200,16 +203,16 @@ class ScoreService {
         }
       }
     } catch (e) {
-      debugPrint('❌ Error checking category bonus: $e');
+      print('Error checking category bonus: $e');
     }
   }
 
-  // ─── Cleanup ──────────────────────────────────────────────────────────────
-
   static void dispose() {
-    _leaderboardChannel?.unsubscribe();
-    _leaderboardChannel = null;
+    _leaderboardSubscription?.cancel();
+    _leaderboardSubscription = null;
   }
 
-  static Future<void> addScore(int i) async {}
+  static Future<void> addScore(int points) async {
+    await addPointsAndSync(points);
+  }
 }

@@ -1,5 +1,6 @@
 // lib/quiz_detail_page.dart
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/services/achievement_service.dart';
 import 'package:get/get.dart';
 import 'services/quiz_progress_service.dart';
 import 'score_service.dart';
@@ -108,8 +109,8 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
         title: widget.quiz['title'],
         category: widget.quiz['category'] ?? 'pahlawan',
         level: nextLevel,
-        achievementUnlocked:
-            achievementUnlocked || (existingProgress?.achievementUnlocked ?? false),
+        achievementUnlocked: achievementUnlocked ||
+            (existingProgress?.achievementUnlocked ?? false),
         completedLevels: completedLevels,
         timesCompleted: (existingProgress?.timesCompleted ?? 0) + 1,
         totalScore: (existingProgress?.totalScore ?? 0) + (_score * 100),
@@ -117,8 +118,7 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
 
       final currentList =
           List<QuizProgress>.from(QuizProgressService.progress.value);
-      final index =
-          currentList.indexWhere((p) => p.id == widget.quiz['id']);
+      final index = currentList.indexWhere((p) => p.id == widget.quiz['id']);
       if (index != -1) {
         currentList[index] = newProgress;
       } else {
@@ -126,6 +126,15 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
       }
       QuizProgressService.progress.value = [...currentList];
       await QuizProgressService.saveProgressToFirestore();
+
+      await AchievementService.onLevelComplete(
+        quizId: widget.quiz['id'] ?? widget.quiz['package_id'] ?? '',
+        quizTitle: widget.quiz['title'] ?? 'Quiz',
+        levelCompleted: _currentLevel,
+        score: _score,
+        totalLevelsInPackage: 3, // atau ambil dari data
+        completedLevelsInPackage: newProgress.completedLevels,
+      );
 
       if (achievementUnlocked) {
         _showAchievementDialog();
@@ -183,48 +192,56 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
   void _showAchievementDialog() async {
     await ScoreService.addScore(500);
     if (!mounted) return;
+
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title:
-            const Icon(Icons.workspace_premium, size: 60, color: Colors.amber),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('🏆 ACHIEVEMENT UNLOCKED! 🏆',
+            const Icon(Icons.workspace_premium, size: 50, color: Colors.amber),
+        content: SingleChildScrollView(
+          // ← Tambahkan SingleChildScrollView
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                '🏆 Achievement Unlocked! 🏆',
                 textAlign: TextAlign.center,
-                style:
-                    TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            Text(
-              'Anda menyelesaikan semua level quiz\n"${widget.quiz['title']}"!',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey[600]),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.green.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
-              child: const Column(
-                children: [
-                  Text('+100 Poin (Level 3)',
-                      style: TextStyle(
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold)),
-                  Text('+500 Poin Bonus Achievement!',
-                      style: TextStyle(
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold)),
-                ],
+              const SizedBox(height: 8),
+              Text(
+                'Anda menyelesaikan semua level quiz\n"${widget.quiz['title']}"!',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey[600], fontSize: 13),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  children: const [
+                    Text('+100 Poin (Level 3)',
+                        style: TextStyle(
+                            color: Colors.green,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12)),
+                    SizedBox(height: 4),
+                    Text('+500 Poin Bonus Achievement!',
+                        style: TextStyle(
+                            color: Colors.green,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -251,8 +268,7 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('Belum sempurna!',
-                style:
-                    TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Text('Skor Anda: $_score/${_questions.length}',
                 style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -324,9 +340,11 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: IntrinsicHeight(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center, // ← vertikal center
+                  mainAxisAlignment:
+                      MainAxisAlignment.center, // ← vertikal center
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     // Gambar pahlawan
@@ -337,7 +355,8 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
                               width: 100,
                               height: 100,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _avatarPlaceholder(),
+                              errorBuilder: (_, __, ___) =>
+                                  _avatarPlaceholder(),
                             )
                           : _avatarPlaceholder(),
                     ),
@@ -483,8 +502,7 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
                   Text('Level $_currentLevel',
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 12)),
-                  Text(
-                      'Soal ${_currentQuestionIndex + 1}/${_questions.length}',
+                  Text('Soal ${_currentQuestionIndex + 1}/${_questions.length}',
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 12)),
                   Text('Skor: $_score',
@@ -494,8 +512,7 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
               ),
               const SizedBox(height: 6),
               LinearProgressIndicator(
-                value:
-                    (_currentQuestionIndex + 1) / _questions.length,
+                value: (_currentQuestionIndex + 1) / _questions.length,
                 backgroundColor: Colors.grey[300],
                 color: Colors.red[800],
                 minHeight: 4,
@@ -511,8 +528,7 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
             builder: (context, constraints) {
               return SingleChildScrollView(
                 child: ConstrainedBox(
-                  constraints:
-                      BoxConstraints(minHeight: constraints.maxHeight),
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: IntrinsicHeight(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -537,8 +553,7 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
                             child: Text(
                               question['text'],
                               style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500),
+                                  fontSize: 16, fontWeight: FontWeight.w500),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -551,10 +566,9 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
                             final isCorrect =
                                 _isAnswered && index == correctIndex;
 
-                            Color bgColor =
-                                theme.brightness == Brightness.dark
-                                    ? Colors.grey[800]!
-                                    : Colors.grey[100]!;
+                            Color bgColor = theme.brightness == Brightness.dark
+                                ? Colors.grey[800]!
+                                : Colors.grey[100]!;
                             if (isSelected && isCorrect)
                               bgColor = Colors.green[100]!;
                             if (isSelected && !isCorrect)
@@ -573,8 +587,7 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
                                   onTap: _isAnswered
                                       ? null
                                       : () => _answerQuestion(index),
-                                  borderRadius:
-                                      BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(12),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 14, vertical: 12),
@@ -589,12 +602,10 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
                                           ),
                                           child: Center(
                                             child: Text(
-                                              String.fromCharCode(
-                                                  65 + index),
+                                              String.fromCharCode(65 + index),
                                               style: const TextStyle(
                                                 color: Colors.white,
-                                                fontWeight:
-                                                    FontWeight.bold,
+                                                fontWeight: FontWeight.bold,
                                                 fontSize: 12,
                                               ),
                                             ),
@@ -604,21 +615,19 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
                                         Expanded(
                                           child: Text(
                                             options[index],
-                                            style: const TextStyle(
-                                                fontSize: 13),
+                                            style:
+                                                const TextStyle(fontSize: 13),
                                           ),
                                         ),
                                         if (_isAnswered &&
                                             index == correctIndex)
                                           const Icon(Icons.check_circle,
-                                              color: Colors.green,
-                                              size: 18),
+                                              color: Colors.green, size: 18),
                                         if (_isAnswered &&
                                             isSelected &&
                                             !isCorrect)
                                           const Icon(Icons.cancel,
-                                              color: Colors.red,
-                                              size: 18),
+                                              color: Colors.red, size: 18),
                                       ],
                                     ),
                                   ),

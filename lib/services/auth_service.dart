@@ -113,6 +113,7 @@ class AuthService {
           'name':               name,
           'email':              email.trim(),
           'avatarUrl':          '',
+          'total_score':        0,
           'totalScore':         0,
           'total_levels':       1,
           'total_achievements': 0,
